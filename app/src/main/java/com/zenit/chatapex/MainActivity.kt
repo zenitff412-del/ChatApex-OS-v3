@@ -68,7 +68,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     companion object {
         private const val REQ_CORE_PERMISSIONS = 1001
         private const val REQ_AUDIO_PERMISSION = 1002
-        private const val MIC_COOLDOWN_MS = 850L
+        private const val MIC_COOLDOWN_MS = 1000L
 
         const val ACTION_OPEN_VOICE_LIVE = "com.zenit.chatapex.OPEN_VOICE_LIVE"
         const val ACTION_OPEN_SCREEN_SHARE = "com.zenit.chatapex.OPEN_SCREEN_SHARE"
@@ -602,6 +602,55 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             }
         }
         return cleaned
+    }
+
+    private fun resolveAppPackage(rawQuery: String): String? {
+        val q = rawQuery.trim().lowercase()
+        if (q.contains(".") && packageManager.getLaunchIntentForPackage(q) != null) return q
+
+        val aliases = mapOf(
+            "whatsapp" to "com.whatsapp",
+            "wa" to "com.whatsapp",
+            "whatsapp business" to "com.whatsapp.w4b",
+            "youtube" to "com.google.android.youtube",
+            "yt" to "com.google.android.youtube",
+            "instagram" to "com.instagram.android",
+            "insta" to "com.instagram.android",
+            "chrome" to "com.android.chrome",
+            "facebook" to "com.facebook.katana",
+            "fb" to "com.facebook.katana",
+            "play store" to "com.android.vending",
+            "playstore" to "com.android.vending",
+            "gmail" to "com.google.android.gm",
+            "maps" to "com.google.android.apps.maps",
+            "google maps" to "com.google.android.apps.maps",
+            "spotify" to "com.spotify.music",
+            "telegram" to "org.telegram.messenger",
+            "snapchat" to "com.snapchat.android",
+            "gemini" to "com.google.android.apps.bard",
+            "chatgpt" to "com.openai.chatgpt",
+            "free fire" to "com.dts.freefireth",
+            "free fire max" to "com.dts.freefiremax",
+            "bgmi" to "com.pubg.imobile",
+            "settings" to "com.android.settings"
+        )
+        aliases[q]?.let { pkg ->
+            if (packageManager.getLaunchIntentForPackage(pkg) != null) return pkg
+        }
+
+        // Query all launchable apps (much faster and more accurate than getInstalledApplications)
+        val mainIntent = Intent(Intent.ACTION_MAIN, null).apply { addCategory(Intent.CATEGORY_LAUNCHER) }
+        val resolveInfos = packageManager.queryIntentActivities(mainIntent, 0)
+        var partialPkg: String? = null
+        for (ri in resolveInfos) {
+            val label = ri.loadLabel(packageManager)?.toString()?.lowercase() ?: continue
+            val pkg = ri.activityInfo?.packageName ?: continue
+            if (label == q) return pkg
+            if (partialPkg == null && (label.contains(q) || q.contains(label))) {
+                partialPkg = pkg
+            }
+        }
+        return partialPkg
     }
 
     private fun launchPackage(packageName: String): Boolean {
@@ -1154,13 +1203,45 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         @JavascriptInterface
         fun openApp(appNameOrPkg: String): String {
             val query = appNameOrPkg.trim()
-            if (launchPackage(query)) return "Opened $query."
-            val pm = packageManager
-            val match = pm.getInstalledApplications(PackageManager.GET_META_DATA).firstOrNull {
-                val label = pm.getApplicationLabel(it).toString()
-                label.equals(query, ignoreCase = true) || label.contains(query, ignoreCase = true)
+            if (query.isEmpty()) return "Please specify an app name."
+            if (query.equals("settings", ignoreCase = true) || query.equals("setting", ignoreCase = true)) {
+                runOnUiThread { startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                return "Opened Settings."
             }
-            return if (match != null && launchPackage(match.packageName)) "Opened ${pm.getApplicationLabel(match)}." else "App \"$query\" not found."
+            val resolvedPkg = resolveAppPackage(query)
+            if (resolvedPkg != null && launchPackage(resolvedPkg)) {
+                return "Opened $query."
+            }
+            return "Could not find installed app \"$query\"."
+        }
+
+        @JavascriptInterface
+        fun closeApp(appName: String): String {
+            val svc = ApexAccessibilityService.instance
+                ?: return "Enable ChatApex OS Accessibility Service to close apps."
+            val q = appName.trim().lowercase()
+            if (q.contains("all") || q.contains("saare") || q.contains("sab") || q.contains("clear")) {
+                svc.closeAllApps()
+                return "Closing all recent apps."
+            }
+            if (q.isEmpty() || q == "current" || q == "this" || q == "app" || q == "current app") {
+                svc.closeCurrentApp()
+                return "Closed current app."
+            }
+            val pkg = resolveAppPackage(q)
+            if (pkg != null) {
+                svc.scheduleForceStopApp(q)
+                runOnUiThread {
+                    val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                        data = Uri.parse("package:$pkg")
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    startActivity(intent)
+                }
+                return "Closing $appName..."
+            }
+            svc.closeCurrentApp()
+            return "Closed active app."
         }
 
         @JavascriptInterface

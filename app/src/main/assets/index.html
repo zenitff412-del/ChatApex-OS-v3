@@ -874,7 +874,7 @@
   <div id="splash">
     <img src="apex_logo_circle.png" alt="ChatApex OS" class="splash-logo" />
     <div class="splash-title">CHATAPEX OS</div>
-    <div class="splash-sub">Gemini 4 • Omni • Lyria • Automation</div>
+    <div class="splash-sub">v4.0 Velocity • Groq • OpenRouter • Gemini</div>
   </div>
 
   <!-- Top Header -->
@@ -921,7 +921,7 @@
       <div class="welcome-card">
         <img src="apex_logo_circle.png" alt="ChatApex OS" class="welcome-logo" />
         <h2>How can I help you today?</h2>
-        <p>One Google AI Studio key for Gemini 4 Chat &amp; File Editing, Nano Banana Pro Thumbnails, Omni 1.2 Flash Videos, Lyria 3.5 Music, Gemini 3.8 Voiceovers, Live Screen Share &amp; Device Automation.</p>
+        <p>Ultra-fast Multi-AI OS powered by Groq, OpenRouter &amp; Google AI Studio — with instant voice app open/close, live screen share, thumbnails, videos, music, voiceovers, file editing &amp; custom themes.</p>
       </div>
     </div>
 
@@ -1039,19 +1039,41 @@
       </div>
       <div class="sheet-body">
 
-        <!-- 1. Single Google AI Studio API Key (All Latest 2026 Models) -->
+        <!-- 1. Multi-Provider Fast AI Engine (Groq + OpenRouter + Google AI Studio) -->
         <div class="card">
-          <div class="card-title"><span>✦ Google AI Studio (1 Key = All Models)</span></div>
-          <label class="field-label">Google AI Studio API Key</label>
-          <input type="password" id="cfg-api-key" class="input" placeholder="AIzaSy..." />
+          <div class="card-title"><span>⚡ Fast Multi-AI Engine (Zero Rate-Limit Failover)</span></div>
+          <label class="field-label">Primary Chat Provider</label>
+          <select id="cfg-provider" class="select">
+            <option value="auto">Auto Fastest (Groq → Gemini → OpenRouter)</option>
+            <option value="groq">GroqCloud (Ultra-Fast ~500 t/s • 1,000/day Free)</option>
+            <option value="openrouter">OpenRouter (Free Multi-Model Router)</option>
+            <option value="gemini">Google AI Studio (Gemini 4 / 3.5)</option>
+          </select>
 
-          <label class="field-label">Chat, Vision &amp; File Editor Model</label>
+          <label class="field-label">GroqCloud API Key (console.groq.com)</label>
+          <input type="password" id="cfg-groq-key" class="input" placeholder="gsk_..." />
+          <label class="field-label">Groq Model</label>
+          <select id="cfg-groq-model" class="select">
+            <option value="openai/gpt-oss-120b">openai/gpt-oss-120b (Flagship Fast 120B)</option>
+            <option value="qwen/qwen3.8-27b">qwen/qwen3.8-27b (Hindi/English + Coding)</option>
+            <option value="llama-3.3-70b-versatile">llama-3.3-70b-versatile (Balanced 70B)</option>
+            <option value="llama-3.1-8b-instant">llama-3.1-8b-instant (Instant Lowest Latency)</option>
+          </select>
+
+          <label class="field-label">OpenRouter API Key (openrouter.ai)</label>
+          <input type="password" id="cfg-or-key" class="input" placeholder="sk-or-v1-..." />
+          <label class="field-label">OpenRouter Model</label>
+          <input type="text" id="cfg-or-model" class="input" value="openrouter/free" placeholder="openrouter/free" />
+
+          <label class="field-label">Google AI Studio API Key (Gemini + Image/Video/Music/TTS)</label>
+          <input type="password" id="cfg-api-key" class="input" placeholder="AIzaSy..." />
+          <label class="field-label">Gemini Chat &amp; Vision Model</label>
           <select id="cfg-model" class="select">
-            <option value="gemini-4-hydrogen">gemini-4-hydrogen (Default Flagship Fast)</option>
+            <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Fastest • Highest Free Limit)</option>
+            <option value="gemini-4-hydrogen">gemini-4-hydrogen (Flagship General)</option>
             <option value="gemini-4-carbon">gemini-4-carbon (Strongest Reasoning &amp; Code)</option>
             <option value="gemini-4-neon">gemini-4-neon (Frontier Intelligence)</option>
             <option value="gemini-3.8-flash">gemini-3.8-flash (High-Intelligence Flash)</option>
-            <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Fastest Low-Cost)</option>
           </select>
 
           <label class="field-label">Image &amp; Thumbnail Model (Nano Banana)</label>
@@ -1151,7 +1173,21 @@
             </div>
             <label class="switch"><input type="checkbox" id="cfg-overlay-wake" checked /><span class="slider"></span></label>
           </div>
+          <div class="toggle-row">
+            <div>
+              <div class="toggle-label">Voice Live Auto-Listen After Reply</div>
+              <div class="toggle-sub">Keep OFF to prevent accidental mic triggers</div>
+            </div>
+            <label class="switch"><input type="checkbox" id="cfg-live-autoresume" /><span class="slider"></span></label>
+          </div>
           <button class="perm-btn" id="btn-test-overlay"><span>✨ Preview Floating Overlay Now</span><span>↗</span></button>
+        </div>
+
+        <!-- Creator Bio Card (Arav — arav3d.netlify.app) -->
+        <div class="card">
+          <div class="card-title"><span>👑 Creator Profile (Arav)</span></div>
+          <label class="field-label">Extra Details from arav3d.netlify.app (Optional)</label>
+          <textarea id="cfg-creator-extra" class="textarea" rows="2" placeholder="Add extra projects or links from arav3d.netlify.app..."></textarea>
         </div>
 
         <!-- 5. Plugins & Automation Toggles -->
@@ -1281,8 +1317,15 @@
       };
 
       const DEFAULT_CONFIG = {
+        provider: "auto",
+        groqKey: "",
+        groqModel: "openai/gpt-oss-120b",
+        orKey: "",
+        orModel: "openrouter/free",
         apiKey: "",
-        model: "gemini-4-hydrogen",
+        model: "gemini-3.5-flash-lite",
+        liveAutoResume: false,
+        creatorExtra: "",
         imageModel: "gemini-nano-banana-2.1",
         videoModel: "gemini-omni-1.2-flash",
         musicModel: "lyria-3.5",
@@ -1336,7 +1379,7 @@
 
       function loadConfig() {
         try {
-          const raw = localStorage.getItem("chatapex_flagship_v3");
+          const raw = localStorage.getItem("chatapex_velocity_v4");
           return raw ? Object.assign({}, DEFAULT_CONFIG, JSON.parse(raw)) : Object.assign({}, DEFAULT_CONFIG);
         } catch (e) {
           return Object.assign({}, DEFAULT_CONFIG);
@@ -1344,7 +1387,7 @@
       }
 
       function saveConfig() {
-        try { localStorage.setItem("chatapex_flagship_v3", JSON.stringify(cfg)); } catch (e) {}
+        try { localStorage.setItem("chatapex_velocity_v4", JSON.stringify(cfg)); } catch (e) {}
       }
 
       // =========================================================================
@@ -1725,21 +1768,19 @@
       // =========================================================================
       // System Prompt & Creator Identity (Latest Models + All-in-One Tools)
       // =========================================================================
-      const CREATOR_INFO_EN =
-        "I am **ChatApex OS**, created by **Zainit** (**Zenit / @itszenit0**), an independent digital creator and entrepreneur from India.\n\n" +
-        "**Zainit's Projects:**\n" +
-        "• **ICONIC** (`iconiccreate.netlify.app`) — Web design agency for local Indian businesses & Free Fire tournaments.\n" +
-        "• **ZENIT ULTIMATE SENSI** (`zenitultimatesensi.netlify.app`) — Device-specific Free Fire sensitivity platform.\n" +
-        "• **AVS THEORY** & **Xone Studio 7** — Documentaries, horror stories, and music channels.\n" +
-        "• **DRX** & **Guild KING** — E-commerce storefront and competitive Free Fire guild.";
-
-      const CREATOR_INFO_HI =
-        "Main **ChatApex OS** hoon — mujhe **Zainit** (**Zenit / @itszenit0**) ne banaya hai, jo India ke ek independent digital creator aur entrepreneur hain.\n\n" +
-        "**Zainit ke Projects:**\n" +
-        "• **ICONIC** (`iconiccreate.netlify.app`) — Local Indian businesses aur Free Fire tournaments ke liye web design agency.\n" +
-        "• **ZENIT ULTIMATE SENSI** (`zenitultimatesensi.netlify.app`) — Device-specific Free Fire sensitivity platform.\n" +
-        "• **AVS THEORY** aur **Xone Studio 7** — Documentaries, horror stories aur music channels.\n" +
-        "• **DRX** aur **Guild KING** — E-commerce storefront aur competitive Free Fire guild.";
+      function getCreatorInfo(hindi) {
+        const extra = cfg.creatorExtra ? "\n\n" + cfg.creatorExtra.trim() : "";
+        if (hindi) {
+          return "Main **ChatApex OS v4.0** hoon — mujhe **Arav** ne banaya hai!\n\n" +
+            "• **Arav** ek talented **Coder** hain jo modern **Websites aur Apps** banate hain.\n" +
+            "• Wo **AI Apps ke liye custom reusable Skill Files** aur intelligent automation workflows bhi design karte hain.\n" +
+            "• Unka portfolio aur projects aap **`https://arav3d.netlify.app`** par dekh sakte hain." + extra;
+        }
+        return "I am **ChatApex OS v4.0**, created by **Arav**!\n\n" +
+          "• **Arav** is a developer and **Coder** who builds modern **Websites and Mobile Apps**.\n" +
+          "• He also creates custom **Skill Files for AI Apps** and smart automation workflows.\n" +
+          "• Explore his work and portfolio at **`https://arav3d.netlify.app`**." + extra;
+      }
 
       function buildSystemPrompt() {
         const studioNote = cfg.studioEnabled
@@ -1750,9 +1791,10 @@
 LANGUAGE RULE: Match the user's exact language (Hindi, Hinglish, or English). Be concise, crisp, and helpful.
 
 CREATOR IDENTITY (HARDCODED):
-If asked who created you or about your creator, proudly share:
-- Zainit (Zenit / @itszenit0), independent digital creator and entrepreneur from India.
-- ICONIC (iconiccreate.netlify.app), ZENIT ULTIMATE SENSI (zenitultimatesensi.netlify.app), AVS THEORY, Xone Studio 7, DRX, Guild KING.
+Whenever anyone asks who created you or about your creator (in Hindi, Hinglish, or English), proudly share:
+- Creator: Arav — a skilled Coder who builds Websites, Mobile Apps, and custom Skill Files used inside AI apps.
+- Official Portfolio Website: https://arav3d.netlify.app
+${cfg.creatorExtra ? "- Extra Info: " + cfg.creatorExtra : ""}
 ${studioNote}
 
 STRUCTURED JSON RESPONSE FORMAT (ALWAYS return a single valid JSON object):
@@ -1784,6 +1826,7 @@ DEVICE AUTOMATION TOOLS:
 - "open_url": {"url": "https://..."}
 - "command_ai_app": {"app_name": "gemini|chatgpt", "prompt": "prompt"}
 - "open_app": {"app_name": "app"}
+- "close_app": {"app_name": "app name, current, or all"}
 - "tap_screen": {"x": 500, "y": 900}
 - "swipe_screen": {"x1": 500, "y1": 1500, "x2": 500, "y2": 400, "duration_ms": 300}
 - "type_text": {"text": "text"}
@@ -1810,21 +1853,34 @@ DEVICE AUTOMATION TOOLS:
         if (currentMode === "live") el.liveStateLabel.textContent = "Thinking...";
 
         try {
-          if (isCreatorQuestion(text) && !cfg.apiKey) {
-            const reply = isHindiText(text) ? CREATOR_INFO_HI : CREATOR_INFO_EN;
+          // 1. Instant Creator Reply (<5ms)
+          if (isCreatorQuestion(text)) {
+            const reply = getCreatorInfo(isHindiText(text));
             typingNode.remove();
             appendAiMessage(reply);
+            if (currentMode === "live") el.liveAiText.textContent = stripMarkdown(reply);
             if (spokenMode) await speakText(stripMarkdown(reply));
             isBusy = false;
             return;
           }
 
-          if (!cfg.apiKey) {
+          // 2. Instant Local Fast-Path for Voice Open/Close App & Core OS Commands (<40ms!)
+          const fastHit = tryInstantLocalCommand(text);
+          if (fastHit && attachments.length === 0) {
+            typingNode.remove();
+            appendAiMessage(fastHit.reply, [fastHit.badge]);
+            if (currentMode === "live") el.liveAiText.textContent = fastHit.reply;
+            if (spokenMode) await speakText(fastHit.reply);
+            isBusy = false;
+            return;
+          }
+
+          if (!cfg.groqKey && !cfg.orKey && !cfg.apiKey) {
             typingNode.remove();
             appendAiMessage(
               isHindiText(text)
-                ? "⚙ Upar **⚙** icon par tap karke apna **Google AI Studio API Key** daalein — ek hi key se Chat, Thumbnail, Video, Music, Voiceover, Screen Share aur Automation sab chalega."
-                : "⚙ Tap **⚙** above and add your **Google AI Studio API Key** to power Gemini 4, Nano Banana Pro Thumbnails, Omni 1.2 Flash Videos, Lyria 3.5 Music, and Gemini 3.8 Voiceovers."
+                ? "⚙ Upar **⚙** icon par tap karke **Groq**, **OpenRouter**, ya **Google AI Studio** me se koi bhi ek API Key daalein."
+                : "⚙ Tap **⚙** above and add a **Groq**, **OpenRouter**, or **Google AI Studio** API key to start."
             );
             isBusy = false;
             return;
@@ -1833,8 +1889,7 @@ DEVICE AUTOMATION TOOLS:
           // Grab live screen frame if Screen Share is active
           const liveScreenB64 = await grabFreshScreenFrame();
 
-          // Build multimodal user parts (text + attached files + attached ref images + live screen)
-          const userParts = [];
+          // Build prompt + attachments
           let combinedPrompt = text || "Analyze the attached files/images.";
           const textFiles = attachments.filter((a) => a.kind === "text");
           for (const tf of textFiles) {
@@ -1843,41 +1898,18 @@ DEVICE AUTOMATION TOOLS:
           if (liveScreenB64) {
             combinedPrompt += "\n[NOTE: The user is currently sharing their live Android phone screen in the attached image.]";
           }
-          userParts.push({ text: combinedPrompt });
 
           const refImages = attachments.filter((a) => a.kind === "image");
-          for (const im of refImages) {
-            userParts.push({ inlineData: { mimeType: im.mimeType, data: im.base64 } });
-          }
-          if (liveScreenB64) {
-            userParts.push({ inlineData: { mimeType: "image/jpeg", data: liveScreenB64 } });
-          }
+          const hasVision = refImages.length > 0 || !!liveScreenB64;
 
-          chatHistory.push({ role: "user", parts: userParts });
-          if (chatHistory.length > 14) chatHistory = chatHistory.slice(-14);
+          chatHistory.push({ role: "user", text: combinedPrompt, refImages, liveScreenB64 });
+          if (chatHistory.length > 10) chatHistory = chatHistory.slice(-10);
 
-          const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cfg.model)}:generateContent?key=${encodeURIComponent(cfg.apiKey)}`;
-          const res = await fetch(endpoint, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              systemInstruction: { parts: [{ text: buildSystemPrompt() }] },
-              contents: chatHistory,
-              generationConfig: {
-                temperature: 0.7,
-                responseMimeType: "application/json"
-              }
-            })
-          });
+          const llmOut = await callMultiProviderLlm(combinedPrompt, refImages, liveScreenB64, hasVision);
+          const parsed = safeParseModelJson(llmOut.rawText);
+          chatHistory.push({ role: "model", text: parsed.reply || llmOut.rawText });
 
-          const data = await res.json();
-          if (!res.ok) throw new Error(data?.error?.message || `API Error (${res.status})`);
-
-          const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
-          const parsed = safeParseModelJson(rawText);
-          chatHistory.push({ role: "model", parts: [{ text: parsed.reply || rawText }] });
-
-          const badges = [];
+          const badges = [llmOut.providerBadge];
           const mediaItems = [];
           if (Array.isArray(parsed.actions)) {
             for (const act of parsed.actions) {
@@ -1905,6 +1937,158 @@ DEVICE AUTOMATION TOOLS:
           isBusy = false;
           if (currentMode === "live" && !isSpeakingAudio) scheduleLiveResumeIfNeeded();
         }
+      }
+
+      // =========================================================================
+      // Instant Local Fast-Path (<40ms for Open/Close App, Scroll, Home/Back)
+      // =========================================================================
+      function tryInstantLocalCommand(raw) {
+        const t = (raw || "").trim();
+        const lower = t.toLowerCase();
+        if (!lower || !isAndroid) return null;
+
+        // Open Arav's website
+        if (lower.includes("arav3d") || (lower.includes("arav") && lower.includes("website"))) {
+          const msg = window.ApexNative.openUrl("https://arav3d.netlify.app");
+          return { reply: "Opening Arav's portfolio (arav3d.netlify.app).", badge: msg };
+        }
+
+        // Close all apps
+        if (/^(close all( apps)?|clear all( apps)?|saare app band karo|sab app band karo|sabhi app band karo)$/.test(lower)) {
+          const msg = window.ApexNative.closeApp("all");
+          return { reply: isHindiText(t) ? "Saare apps band kar raha hoon." : "Closing all apps.", badge: msg };
+        }
+
+        // Close current app or named app
+        let mClose = lower.match(/^(?:close|band karo|band kar do|exit|kill)\s+(.+?)(?:\s+app)?$/i)
+          || lower.match(/^(.+?)\s+(?:app\s+)?(?:band karo|band kar do|close karo|close kar do)$/i);
+        if (mClose) {
+          const target = (mClose[1] || "").replace(/^(the|this|ye|yeh|is)\s+/i, "").trim();
+          const msg = window.ApexNative.closeApp(target || "current");
+          return { reply: isHindiText(t) ? `${target || "App"} band kar diya.` : `Closing ${target || "app"}.`, badge: msg };
+        }
+
+        // Open named app (skip if user asked to open a URL or Google Flow)
+        if (!lower.includes("http") && !lower.includes("flow") && !lower.includes(".com") && !lower.includes("and ")) {
+          let mOpen = lower.match(/^(?:open|launch|start|kholo|chalao)\s+(.+?)(?:\s+app)?$/i)
+            || lower.match(/^(.+?)\s+(?:app\s+)?(?:kholo|khol do|open karo|chalao)$/i);
+          if (mOpen) {
+            const target = (mOpen[1] || "").trim();
+            if (target && target.split(" ").length <= 3) {
+              const msg = window.ApexNative.openApp(target);
+              return { reply: isHindiText(t) ? `${target} khol raha hoon.` : `Opening ${target}.`, badge: msg };
+            }
+          }
+        }
+
+        if (/^(go home|home screen|home jao)$/.test(lower)) {
+          return { reply: "Going Home.", badge: window.ApexNative.globalAction("HOME") };
+        }
+        if (/^(go back|back jao|peeche jao)$/.test(lower)) {
+          return { reply: "Going Back.", badge: window.ApexNative.globalAction("BACK") };
+        }
+        if (/^(stop scroll|stop scrolling|scroll band karo)$/.test(lower)) {
+          return { reply: "Stopped scrolling.", badge: window.ApexNative.stopReelScroll() };
+        }
+        return null;
+      }
+
+      // =========================================================================
+      // Ultra-Fast Multi-Provider LLM Router (Groq -> Gemini -> OpenRouter)
+      // =========================================================================
+      async function callMultiProviderLlm(prompt, refImages, liveScreenB64, hasVision) {
+        const order = [];
+        if (cfg.provider === "groq") order.push("groq", "openrouter", "gemini");
+        else if (cfg.provider === "openrouter") order.push("openrouter", "groq", "gemini");
+        else if (cfg.provider === "gemini") order.push("gemini", "groq", "openrouter");
+        else {
+          // Auto Fastest: Vision uses Gemini/OpenRouter first; Text/Automation uses Groq (~500 t/s) first!
+          if (hasVision) order.push("gemini", "openrouter", "groq");
+          else order.push("groq", "gemini", "openrouter");
+        }
+
+        const errors = [];
+        for (const p of order) {
+          if (p === "groq" && cfg.groqKey) {
+            try {
+              const txt = await callOpenAiCompat("https://api.groq.com/openai/v1/chat/completions", cfg.groqKey, cfg.groqModel || "openai/gpt-oss-120b", false);
+              return { rawText: txt, providerBadge: `Groq (${cfg.groqModel || "openai/gpt-oss-120b"})` };
+            } catch (e) { errors.push("Groq: " + e.message); }
+          }
+          if (p === "openrouter" && cfg.orKey) {
+            try {
+              const txt = await callOpenAiCompat("https://openrouter.ai/api/v1/chat/completions", cfg.orKey, cfg.orModel || "openrouter/free", hasVision);
+              return { rawText: txt, providerBadge: `OpenRouter (${cfg.orModel || "openrouter/free"})` };
+            } catch (e) { errors.push("OpenRouter: " + e.message); }
+          }
+          if (p === "gemini" && cfg.apiKey) {
+            try {
+              const txt = await callGeminiChat(refImages, liveScreenB64);
+              return { rawText: txt, providerBadge: `Gemini (${cfg.model || "gemini-3.5-flash-lite"})` };
+            } catch (e) { errors.push("Gemini: " + e.message); }
+          }
+        }
+        throw new Error(errors.join(" | ") || "No working API key configured.");
+      }
+
+      async function callOpenAiCompat(url, key, model, includeImages) {
+        const messages = [{ role: "system", content: buildSystemPrompt() }];
+        for (const h of chatHistory) {
+          if (h.role === "user") {
+            if (includeImages && ((h.refImages && h.refImages.length) || h.liveScreenB64)) {
+              const content = [{ type: "text", text: h.text }];
+              (h.refImages || []).forEach((im) => content.push({ type: "image_url", image_url: { url: `data:${im.mimeType};base64,${im.base64}` } }));
+              if (h.liveScreenB64) content.push({ type: "image_url", image_url: { url: `data:image/jpeg;base64,${h.liveScreenB64}` } });
+              messages.push({ role: "user", content });
+            } else {
+              messages.push({ role: "user", content: h.text });
+            }
+          } else {
+            messages.push({ role: "assistant", content: h.text });
+          }
+        }
+        const res = await fetch(url, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": "Bearer " + key,
+            "HTTP-Referer": "https://arav3d.netlify.app",
+            "X-Title": "ChatApex OS v4"
+          },
+          body: JSON.stringify({
+            model,
+            messages,
+            temperature: 0.5,
+            response_format: { type: "json_object" }
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data?.error?.message || `HTTP ${res.status}`);
+        return data?.choices?.[0]?.message?.content || "{}";
+      }
+
+      async function callGeminiChat(refImages, liveScreenB64) {
+        const contents = chatHistory.map((h) => {
+          const parts = [{ text: h.text }];
+          if (h.role === "user") {
+            (h.refImages || []).forEach((im) => parts.push({ inlineData: { mimeType: im.mimeType, data: im.base64 } }));
+            if (h.liveScreenB64) parts.push({ inlineData: { mimeType: "image/jpeg", data: h.liveScreenB64 } });
+          }
+          return { role: h.role, parts };
+        });
+        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cfg.model || "gemini-3.5-flash-lite")}:generateContent?key=${encodeURIComponent(cfg.apiKey)}`;
+        const res = await fetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: buildSystemPrompt() }] },
+            contents,
+            generationConfig: { temperature: 0.5, responseMimeType: "application/json" }
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data?.error?.message || `HTTP ${res.status}`);
+        return data?.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
       }
 
       // =========================================================================
@@ -1965,6 +2149,8 @@ DEVICE AUTOMATION TOOLS:
               return { badge: isAndroid ? window.ApexNative.openUrl(a.url || "") : `Open: ${a.url}` };
             case "command_ai_app":
               return { badge: cfg.autoOs && isAndroid ? window.ApexNative.commandAiApp(a.app_name || "gemini", a.prompt || "") : `Cross-AI: ${a.app_name}` };
+            case "close_app":
+              return { badge: cfg.autoOs && isAndroid ? window.ApexNative.closeApp(a.app_name || "current") : `Close App: ${a.app_name || "current"}` };
             case "open_app":
               return { badge: cfg.autoOs && isAndroid ? window.ApexNative.openApp(a.app_name || "") : `App: ${a.app_name}` };
             case "tap_screen":
@@ -2469,10 +2655,10 @@ DEVICE AUTOMATION TOOLS:
 
       function scheduleLiveResumeIfNeeded() {
         clearTimeout(liveResumeTimer);
-        if (currentMode !== "live" || liveMuted || isBusy || isSpeakingAudio) return;
+        if (!cfg.liveAutoResume || currentMode !== "live" || liveMuted || isBusy || isSpeakingAudio) return;
         liveResumeTimer = setTimeout(() => {
-          if (currentMode === "live" && !liveMuted && !isBusy && !isSpeakingAudio) startSafeListening();
-        }, 650);
+          if (cfg.liveAutoResume && currentMode === "live" && !liveMuted && !isBusy && !isSpeakingAudio) startSafeListening();
+        }, 1100);
       }
 
       window.onNativeSpeechState = (state) => {
@@ -2515,7 +2701,7 @@ DEVICE AUTOMATION TOOLS:
         }
       };
 
-      window.onNativeWakeWord = () => switchMode("live");
+      window.onNativeWakeWord = () => { switchMode("live"); setTimeout(() => startSafeListening(), 350); };
       window.onNativeTtsStart = () => { isSpeakingAudio = true; el.orbStage.classList.add("speaking"); };
       window.onNativeTtsDone = () => { isSpeakingAudio = false; el.orbStage.classList.remove("speaking"); scheduleLiveResumeIfNeeded(); };
       window.onNativeBackPress = () => {
@@ -2541,7 +2727,7 @@ DEVICE AUTOMATION TOOLS:
         if (mode === "live") {
           liveMuted = false;
           el.btnLiveMute.textContent = "🎙";
-          startSafeListening();
+          el.liveStateLabel.textContent = "Tap Apex Orb to speak";
         } else {
           stopAllVoiceActivity();
         }
@@ -2561,7 +2747,14 @@ DEVICE AUTOMATION TOOLS:
       el.btnClosePreview.addEventListener("click", () => { el.previewModal.classList.remove("open"); el.previewFrame.srcdoc = ""; });
 
       function openSettings() {
+        document.getElementById("cfg-provider").value = cfg.provider || "auto";
+        document.getElementById("cfg-groq-key").value = cfg.groqKey || "";
+        document.getElementById("cfg-groq-model").value = cfg.groqModel || "openai/gpt-oss-120b";
+        document.getElementById("cfg-or-key").value = cfg.orKey || "";
+        document.getElementById("cfg-or-model").value = cfg.orModel || "openrouter/free";
         document.getElementById("cfg-api-key").value = cfg.apiKey || "";
+        document.getElementById("cfg-live-autoresume").checked = !!cfg.liveAutoResume;
+        document.getElementById("cfg-creator-extra").value = cfg.creatorExtra || "";
         document.getElementById("cfg-model").value = cfg.model || "gemini-4-hydrogen";
         document.getElementById("cfg-image-model").value = cfg.imageModel || "gemini-nano-banana-2.1";
         document.getElementById("cfg-video-model").value = cfg.videoModel || "gemini-omni-1.2-flash";
@@ -2592,7 +2785,14 @@ DEVICE AUTOMATION TOOLS:
       });
 
       document.getElementById("btn-save-settings").addEventListener("click", () => {
+        cfg.provider = document.getElementById("cfg-provider").value;
+        cfg.groqKey = document.getElementById("cfg-groq-key").value.trim();
+        cfg.groqModel = document.getElementById("cfg-groq-model").value;
+        cfg.orKey = document.getElementById("cfg-or-key").value.trim();
+        cfg.orModel = document.getElementById("cfg-or-model").value.trim() || "openrouter/free";
         cfg.apiKey = document.getElementById("cfg-api-key").value.trim();
+        cfg.liveAutoResume = document.getElementById("cfg-live-autoresume").checked;
+        cfg.creatorExtra = document.getElementById("cfg-creator-extra").value.trim();
         cfg.model = document.getElementById("cfg-model").value;
         cfg.imageModel = document.getElementById("cfg-image-model").value;
         cfg.videoModel = document.getElementById("cfg-video-model").value;
@@ -2653,8 +2853,11 @@ DEVICE AUTOMATION TOOLS:
       function updateHeaderStatus() {
         const lm = LANG_MODES.find((x) => x.code === cfg.speechLang) || LANG_MODES[0];
         el.btnLangCycle.textContent = lm.label;
-        el.statusDot.classList.toggle("warn", !cfg.apiKey);
-        el.statusText.textContent = cfg.apiKey ? cfg.model : "Add API Key in ⚙";
+        const hasAnyKey = !!(cfg.groqKey || cfg.orKey || cfg.apiKey);
+        el.statusDot.classList.toggle("warn", !hasAnyKey);
+        el.statusText.textContent = hasAnyKey
+          ? (cfg.groqKey && (cfg.provider === "auto" || cfg.provider === "groq") ? "Groq Fast • Ready" : cfg.orKey && cfg.provider === "openrouter" ? "OpenRouter • Ready" : cfg.model)
+          : "Add Groq/OR/Gemini Key in ⚙";
       }
 
       function cycleLanguage() {
@@ -2704,7 +2907,7 @@ DEVICE AUTOMATION TOOLS:
       });
 
       // Utility helpers
-      function isCreatorQuestion(t) { return /who (created|made|built|developed)|your creator|kisne banaya|zainit|zenit|itszenit0/i.test(t || ""); }
+      function isCreatorQuestion(t) { return /who (created|made|built|developed)|your creator|about (arav|your creator)|kisne banaya|tumhe kisne|mere bare me|arav\b/i.test(t || ""); }
       function isHindiText(t) { return /[\u0900-\u097F]|\b(kaise|kya|batao|karo|bhejo|chalao|kholo|banaya|tumhe|mera|hindi|hinglish)\b/i.test(t || ""); }
       function safeParseModelJson(raw) {
         try { return JSON.parse(raw); } catch (e) {

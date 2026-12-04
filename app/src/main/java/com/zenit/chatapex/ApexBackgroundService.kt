@@ -1,6 +1,7 @@
 package com.zenit.chatapex
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.Notification
 import android.app.NotificationChannel
@@ -15,8 +16,11 @@ import android.graphics.Bitmap
 import android.graphics.PixelFormat
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
+import android.media.AudioFormat
 import android.media.AudioManager
+import android.media.AudioRecord
 import android.media.ImageReader
+import android.media.MediaRecorder
 import android.media.ToneGenerator
 import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
@@ -36,6 +40,8 @@ import android.view.WindowManager
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import java.io.ByteArrayOutputStream
+import kotlin.concurrent.thread
+import kotlin.math.sqrt
 
 class ApexBackgroundService : Service() {
 
@@ -68,27 +74,25 @@ class ApexBackgroundService : Service() {
 
     private val handler = Handler(Looper.getMainLooper())
     private var wakeLock: PowerManager.WakeLock? = null
+
+    // VAD-Gated Wake Word Engine (SpeechRecognizer ONLY fires when speech energy > threshold!)
+    @Volatile private var wakeWordEnabled = false
+    @Volatile private var vadRunning = false
+    @Volatile private var isCheckingWakeSpeech = false
+    private var audioRecord: AudioRecord? = null
     private var wakeRecognizer: SpeechRecognizer? = null
-    private var wakeWordEnabled = false
-    private var isListeningForWake = false
-    private var retryDelayMs = 1800L
     private var lastWakeTriggerMs = 0L
 
-    // MediaProjection Live Screen Share resources
+    // MediaProjection Live Screen Share
     private var mediaProjection: MediaProjection? = null
     private var virtualDisplay: VirtualDisplay? = null
     private var imageReader: ImageReader? = null
 
-    // Broad English + Hindi + phonetic wake triggers
     private val wakeTriggers = listOf(
         "hey apex", "ok apex", "okay apex", "hi apex", "hello apex",
         "hey a packs", "a pex", "hey epics", "apex",
         "हे एपेक्स", "ओके एपेक्स", "एपेक्स", "अपेक्स"
     )
-
-    private val restartWakeRunnable = Runnable {
-        startWakeWordLoop()
-    }
 
     override fun onCreate() {
         super.onCreate()
@@ -121,28 +125,17 @@ class ApexBackgroundService : Service() {
                 val resData: Intent? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     intent.getParcelableExtra(EXTRA_RESULT_DATA, Intent::class.java)
                 } else {
-                    @Suppress("DEPRECATION")
-                    intent.getParcelableExtra(EXTRA_RESULT_DATA)
+                    @Suppress("DEPRECATION") intent.getParcelableExtra(EXTRA_RESULT_DATA)
                 }
                 startAsForeground(includeMediaProjection = true)
-                if (resCode == Activity.RESULT_OK && resData != null) {
-                    startScreenProjection(resCode, resData)
-                }
+                if (resCode == Activity.RESULT_OK && resData != null) startScreenProjection(resCode, resData)
                 return START_STICKY
             }
-            ACTION_STOP_SCREEN_PROJECTION -> {
-                stopScreenProjection()
-            }
+            ACTION_STOP_SCREEN_PROJECTION -> stopScreenProjection()
         }
 
         startAsForeground(includeMediaProjection = isScreenShareActive)
-
-        if (wakeWordEnabled) {
-            scheduleWakeRestart(900L)
-        } else {
-            stopWakeWordEngine()
-        }
-
+        if (wakeWordEnabled) startVadWakeMonitor() else stopWakeWordEngine()
         return START_STICKY
     }
 
@@ -164,15 +157,11 @@ class ApexBackgroundService : Service() {
                 setReferenceCounted(false)
                 acquire(6 * 60 * 60 * 1000L)
             }
-        } catch (_: Exception) {
-        }
+        } catch (_: Exception) {}
     }
 
     private fun releaseWakeLock() {
-        try {
-            if (wakeLock?.isHeld == true) wakeLock?.release()
-        } catch (_: Exception) {
-        }
+        try { if (wakeLock?.isHeld == true) wakeLock?.release() } catch (_: Exception) {}
         wakeLock = null
     }
 
@@ -180,24 +169,18 @@ class ApexBackgroundService : Service() {
         val openIntent = Intent(this, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
         }
-        val pi = PendingIntent.getActivity(
-            this, 0, openIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
+        val pi = PendingIntent.getActivity(this, 0, openIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
 
         val overlayIntent = Intent(this, ApexOverlayService::class.java).apply {
             action = ApexOverlayService.ACTION_SHOW
             putExtra(ApexOverlayService.EXTRA_STATUS, "ChatApex OS Ready")
             putExtra(ApexOverlayService.EXTRA_TRANSCRIPT, "Tap Ask Apex or Screen Share")
         }
-        val overlayPi = PendingIntent.getService(
-            this, 1, overlayIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
+        val overlayPi = PendingIntent.getService(this, 1, overlayIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
 
         val statusText = when {
             includeMediaProjection -> "Live Screen Share & Automation Active"
-            wakeWordEnabled -> "\"Hey Apex\" Wake Word & Floating Overlay Ready"
+            wakeWordEnabled -> "\"Hey Apex\" Smart VAD Wake Word Ready"
             else -> "Always-Active Background Engine Running"
         }
 
@@ -212,9 +195,7 @@ class ApexBackgroundService : Service() {
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .build()
 
-        val hasMic = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
-            PackageManager.PERMISSION_GRANTED
-
+        val hasMic = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             var fgsType = ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
             if (hasMic && wakeWordEnabled) fgsType = fgsType or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
@@ -222,14 +203,9 @@ class ApexBackgroundService : Service() {
             startForeground(NOTIFICATION_ID, notification, fgsType)
         } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             var fgsType = 0
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && hasMic && wakeWordEnabled) {
-                fgsType = fgsType or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
-            }
-            if (includeMediaProjection) {
-                fgsType = fgsType or ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
-            }
-            if (fgsType != 0) startForeground(NOTIFICATION_ID, notification, fgsType)
-            else startForeground(NOTIFICATION_ID, notification)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && hasMic && wakeWordEnabled) fgsType = fgsType or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+            if (includeMediaProjection) fgsType = fgsType or ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
+            if (fgsType != 0) startForeground(NOTIFICATION_ID, notification, fgsType) else startForeground(NOTIFICATION_ID, notification)
         } else {
             startForeground(NOTIFICATION_ID, notification)
         }
@@ -237,11 +213,7 @@ class ApexBackgroundService : Service() {
 
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
-                CHANNEL_ID,
-                "ChatApex OS Background Engine",
-                NotificationManager.IMPORTANCE_LOW
-            ).apply {
+            val channel = NotificationChannel(CHANNEL_ID, "ChatApex OS Background Engine", NotificationManager.IMPORTANCE_LOW).apply {
                 description = "Keeps ChatApex OS wake-word, screen share, and automation active"
                 setShowBadge(false)
             }
@@ -250,7 +222,7 @@ class ApexBackgroundService : Service() {
     }
 
     // -------------------------------------------------------------------------
-    // Live Screen Share (MediaProjection Frame Grabber)
+    // Live Screen Share (MediaProjection)
     // -------------------------------------------------------------------------
 
     private fun startScreenProjection(resultCode: Int, data: Intent) {
@@ -259,24 +231,17 @@ class ApexBackgroundService : Service() {
             val mpm = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
             val projection = mpm.getMediaProjection(resultCode, data) ?: return
             mediaProjection = projection
-
             val (rawW, rawH, dpi) = getScreenMetrics()
             val scale = minOf(1f, 720f / maxOf(rawW, rawH))
             val w = (rawW * scale).toInt().coerceAtLeast(360)
             val h = (rawH * scale).toInt().coerceAtLeast(360)
-
             imageReader = ImageReader.newInstance(w, h, PixelFormat.RGBA_8888, 2)
             virtualDisplay = projection.createVirtualDisplay(
-                "ChatApexScreenShare",
-                w, h, dpi,
+                "ChatApexScreenShare", w, h, dpi,
                 DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
-                imageReader?.surface,
-                null,
-                handler
+                imageReader?.surface, null, handler
             )
             isScreenShareActive = true
-
-            // Grab an initial frame right away
             handler.postDelayed({ captureProjectionFrameBase64() }, 450L)
         } catch (_: Exception) {
             isScreenShareActive = false
@@ -287,23 +252,14 @@ class ApexBackgroundService : Service() {
         val reader = imageReader ?: return latestScreenFrameBase64
         var image: android.media.Image? = null
         return try {
-            image = reader.acquireLatestImage()
-            if (image == null) return latestScreenFrameBase64
+            image = reader.acquireLatestImage() ?: return latestScreenFrameBase64
             val plane = image.planes[0]
-            val buffer = plane.buffer
             val pixelStride = plane.pixelStride
-            val rowStride = plane.rowStride
-            val rowPadding = rowStride - pixelStride * image.width
-
-            val rawBmp = Bitmap.createBitmap(
-                image.width + rowPadding / pixelStride,
-                image.height,
-                Bitmap.Config.ARGB_8888
-            )
-            rawBmp.copyPixelsFromBuffer(buffer)
+            val rowPadding = plane.rowStride - pixelStride * image.width
+            val rawBmp = Bitmap.createBitmap(image.width + rowPadding / pixelStride, image.height, Bitmap.Config.ARGB_8888)
+            rawBmp.copyPixelsFromBuffer(plane.buffer)
             val cropped = Bitmap.createBitmap(rawBmp, 0, 0, image.width, image.height)
             rawBmp.recycle()
-
             val baos = ByteArrayOutputStream()
             cropped.compress(Bitmap.CompressFormat.JPEG, 70, baos)
             cropped.recycle()
@@ -323,9 +279,7 @@ class ApexBackgroundService : Service() {
         try { virtualDisplay?.release() } catch (_: Exception) {}
         try { imageReader?.close() } catch (_: Exception) {}
         try { mediaProjection?.stop() } catch (_: Exception) {}
-        virtualDisplay = null
-        imageReader = null
-        mediaProjection = null
+        virtualDisplay = null; imageReader = null; mediaProjection = null
     }
 
     @Suppress("DEPRECATION")
@@ -337,53 +291,114 @@ class ApexBackgroundService : Service() {
     }
 
     // -------------------------------------------------------------------------
-    // Strong Wake Word Listener + Gemini-Style Floating Overlay Trigger
+    // Smart VAD-Gated Wake Word Engine (ZERO Constant Mic On/Off Beeping!)
     // -------------------------------------------------------------------------
 
-    private fun scheduleWakeRestart(delayMs: Long) {
-        handler.removeCallbacks(restartWakeRunnable)
-        if (!wakeWordEnabled) return
-        handler.postDelayed(restartWakeRunnable, delayMs)
+    @SuppressLint("MissingPermission")
+    private fun startVadWakeMonitor() {
+        if (vadRunning || !wakeWordEnabled) return
+        val hasMic = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        if (!hasMic) return
+
+        vadRunning = true
+        thread(start = true, name = "ApexVadMonitor") {
+            val sampleRate = 16000
+            val minBuf = AudioRecord.getMinBufferSize(sampleRate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
+            val bufSize = maxOf(minBuf, 2048)
+            val buffer = ShortArray(bufSize / 2)
+
+            while (vadRunning && wakeWordEnabled) {
+                if (isForegroundMicActive || isCheckingWakeSpeech || System.currentTimeMillis() - lastWakeTriggerMs < 5000L) {
+                    releaseAudioRecord()
+                    try { Thread.sleep(450L) } catch (_: InterruptedException) { break }
+                    continue
+                }
+
+                try {
+                    if (audioRecord == null) {
+                        audioRecord = AudioRecord(
+                            MediaRecorder.AudioSource.VOICE_RECOGNITION,
+                            sampleRate,
+                            AudioFormat.CHANNEL_IN_MONO,
+                            AudioFormat.ENCODING_PCM_16BIT,
+                            bufSize
+                        )
+                        if (audioRecord?.state == AudioRecord.STATE_INITIALIZED) {
+                            audioRecord?.startRecording()
+                        } else {
+                            releaseAudioRecord()
+                            Thread.sleep(1500L)
+                            continue
+                        }
+                    }
+
+                    val read = audioRecord?.read(buffer, 0, buffer.size) ?: 0
+                    if (read > 0) {
+                        var sum = 0.0
+                        for (i in 0 until read) sum += (buffer[i] * buffer[i]).toDouble()
+                        val rms = sqrt(sum / read)
+                        // Trigger SpeechRecognizer ONLY when real speech energy is detected (threshold ~1600)
+                        if (rms > 1600.0 && !isForegroundMicActive && !isCheckingWakeSpeech) {
+                            releaseAudioRecord()
+                            isCheckingWakeSpeech = true
+                            handler.post { runSingleWakeRecognitionPass() }
+                        }
+                    }
+                } catch (_: Exception) {
+                    releaseAudioRecord()
+                    try { Thread.sleep(1500L) } catch (_: InterruptedException) { break }
+                }
+            }
+            releaseAudioRecord()
+        }
     }
 
-    private fun startWakeWordLoop() {
-        if (!wakeWordEnabled || isListeningForWake) return
+    private fun releaseAudioRecord() {
+        try {
+            audioRecord?.stop()
+            audioRecord?.release()
+        } catch (_: Exception) {}
+        audioRecord = null
+    }
 
-        if (isForegroundMicActive) {
-            scheduleWakeRestart(2200L)
+    private fun runSingleWakeRecognitionPass() {
+        if (!wakeWordEnabled || isForegroundMicActive || !SpeechRecognizer.isRecognitionAvailable(this)) {
+            isCheckingWakeSpeech = false
             return
         }
-
-        val hasMic = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
-            PackageManager.PERMISSION_GRANTED
-        if (!hasMic || !SpeechRecognizer.isRecognitionAvailable(this)) return
-
         try {
-            if (wakeRecognizer == null) {
-                wakeRecognizer = SpeechRecognizer.createSpeechRecognizer(this)
-                wakeRecognizer?.setRecognitionListener(wakeListener)
+            resetWakeRecognizer()
+            wakeRecognizer = SpeechRecognizer.createSpeechRecognizer(this).apply {
+                setRecognitionListener(wakeListener)
             }
             val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-IN")
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
                 putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
-                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1400L)
-                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1100L)
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1200L)
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 950L)
             }
-            isListeningForWake = true
             wakeRecognizer?.startListening(intent)
+
+            // Safety timeout: never leave recognizer hanging more than 4.5s
+            handler.postDelayed({
+                if (isCheckingWakeSpeech) {
+                    resetWakeRecognizer()
+                    isCheckingWakeSpeech = false
+                }
+            }, 4500L)
         } catch (_: Exception) {
-            isListeningForWake = false
             resetWakeRecognizer()
-            scheduleWakeRestart(3000L)
+            isCheckingWakeSpeech = false
         }
     }
 
     private fun stopWakeWordEngine() {
-        handler.removeCallbacks(restartWakeRunnable)
-        isListeningForWake = false
-        resetWakeRecognizer()
+        vadRunning = false
+        isCheckingWakeSpeech = false
+        releaseAudioRecord()
+        handler.post { resetWakeRecognizer() }
     }
 
     private fun resetWakeRecognizer() {
@@ -399,77 +414,58 @@ class ApexBackgroundService : Service() {
     private fun playWakeChime() {
         try {
             val tg = ToneGenerator(AudioManager.STREAM_NOTIFICATION, 65)
-            tg.startTone(ToneGenerator.TONE_PROP_ACK, 160)
-            handler.postDelayed({ tg.release() }, 280L)
-        } catch (_: Exception) {
-        }
+            tg.startTone(ToneGenerator.TONE_PROP_ACK, 150)
+            handler.postDelayed({ tg.release() }, 250L)
+        } catch (_: Exception) {}
     }
 
     private fun checkAndTriggerWake(matches: List<String>?) {
         if (matches.isNullOrEmpty()) return
         val now = System.currentTimeMillis()
-        if (now - lastWakeTriggerMs < 4000L) return
-
+        if (now - lastWakeTriggerMs < 4500L) return
         val joined = matches.joinToString(" ").lowercase()
-        val matched = wakeTriggers.any { joined.contains(it) }
-        if (matched) {
+        if (wakeTriggers.any { joined.contains(it) }) {
             lastWakeTriggerMs = now
-            isListeningForWake = false
             resetWakeRecognizer()
+            isCheckingWakeSpeech = false
             playWakeChime()
 
             val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             val useOverlay = prefs.getBoolean(KEY_OVERLAY_ON_WAKE, true) && Settings.canDrawOverlays(this)
-
             if (useOverlay) {
-                // Pop up the Gemini-style circular Royal Apex Floating Overlay right over the current app!
-                val ovIntent = Intent(this, ApexOverlayService::class.java).apply {
+                startService(Intent(this, ApexOverlayService::class.java).apply {
                     action = ApexOverlayService.ACTION_SHOW
                     putExtra(ApexOverlayService.EXTRA_STATUS, "Hey Apex Activated")
                     putExtra(ApexOverlayService.EXTRA_TRANSCRIPT, "Tap Ask Apex or Screen Share")
-                }
-                startService(ovIntent)
+                })
             } else {
-                // Fallback: bring ChatApex OS directly to front in Voice Live Mode
-                val launchIntent = Intent(this, MainActivity::class.java).apply {
+                startActivity(Intent(this, MainActivity::class.java).apply {
                     action = ACTION_WAKE_WORD_DETECTED
                     flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
-                }
-                startActivity(launchIntent)
+                })
             }
             sendBroadcast(Intent(ACTION_WAKE_WORD_DETECTED).setPackage(packageName))
-            scheduleWakeRestart(5500L)
         }
     }
 
     private val wakeListener = object : RecognitionListener {
-        override fun onReadyForSpeech(params: Bundle?) { retryDelayMs = 1800L }
+        override fun onReadyForSpeech(params: Bundle?) {}
         override fun onBeginningOfSpeech() {}
         override fun onRmsChanged(rmsdB: Float) {}
         override fun onBufferReceived(buffer: ByteArray?) {}
-        override fun onEndOfSpeech() { isListeningForWake = false }
-
+        override fun onEndOfSpeech() {}
         override fun onError(error: Int) {
-            isListeningForWake = false
-            if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY || error == SpeechRecognizer.ERROR_CLIENT) {
-                resetWakeRecognizer()
-                retryDelayMs = (retryDelayMs + 1200L).coerceAtMost(6000L)
-            } else {
-                retryDelayMs = 1800L
-            }
-            scheduleWakeRestart(retryDelayMs)
+            resetWakeRecognizer()
+            isCheckingWakeSpeech = false
         }
-
         override fun onResults(results: Bundle?) {
-            isListeningForWake = false
             checkAndTriggerWake(results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION))
-            if (wakeWordEnabled) scheduleWakeRestart(1600L)
+            resetWakeRecognizer()
+            isCheckingWakeSpeech = false
         }
-
         override fun onPartialResults(partialResults: Bundle?) {
             checkAndTriggerWake(partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION))
         }
-
         override fun onEvent(eventType: Int, params: Bundle?) {}
     }
 }

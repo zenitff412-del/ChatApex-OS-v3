@@ -28,7 +28,8 @@ class ApexAccessibilityService : AccessibilityService() {
         PLAY_STORE_INSTALL,
         BLOCK_NUMBER,
         CROSS_AI_PROMPT,
-        GOOGLE_FLOW_PROMPT
+        GOOGLE_FLOW_PROMPT,
+        FORCE_STOP_APP
     }
 
     data class PendingTask(
@@ -81,14 +82,12 @@ class ApexAccessibilityService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         val task = pendingTask ?: return
-
-        if (System.currentTimeMillis() - task.createdAt > 20_000L) {
+        if (System.currentTimeMillis() - task.createdAt > 18_000L) {
             pendingTask = null
             return
         }
-
         val now = System.currentTimeMillis()
-        if (now - lastActionTime < 750L) return
+        if (now - lastActionTime < 650L) return
 
         val pkg = event?.packageName?.toString() ?: rootInActiveWindow?.packageName?.toString() ?: return
         val root = rootInActiveWindow ?: return
@@ -100,12 +99,75 @@ class ApexAccessibilityService : AccessibilityService() {
             TaskType.BLOCK_NUMBER -> if (pkg.contains("dialer") || pkg.contains("contacts") || pkg.contains("telecom") || pkg.contains("phone")) handleBlockNumber(root, task)
             TaskType.CROSS_AI_PROMPT -> if (pkg == task.targetPackage || pkg.contains("bard") || pkg.contains("chatgpt") || pkg.contains("googlequicksearchbox")) handleCrossAiPrompt(root, task)
             TaskType.GOOGLE_FLOW_PROMPT -> if (pkg.contains("chrome") || pkg.contains("browser")) handleGoogleFlowPrompt(root, task)
+            TaskType.FORCE_STOP_APP -> if (pkg.contains("settings")) handleForceStopApp(root, task)
             TaskType.NONE -> Unit
         }
     }
 
     // -------------------------------------------------------------------------
-    // Instant Live Screen Share Capture (Android 11+ / API 30+)
+    // Strong Voice Close App / Close All Apps / Force Stop
+    // -------------------------------------------------------------------------
+
+    fun closeCurrentApp() {
+        performGlobalAction(GLOBAL_ACTION_RECENTS)
+        handler.postDelayed({
+            val (w, h) = getScreenSize()
+            performSwipe(w * 0.5f, h * 0.65f, w * 0.5f, h * 0.14f, 220L)
+            handler.postDelayed({
+                performGlobalAction(GLOBAL_ACTION_HOME)
+            }, 380L)
+        }, 450L)
+    }
+
+    fun closeAllApps() {
+        performGlobalAction(GLOBAL_ACTION_RECENTS)
+        handler.postDelayed({
+            val root = rootInActiveWindow
+            val clearBtn = root?.let {
+                findNodeByTextExact(it, listOf("Clear all", "Close all", "Clear", "सब साफ़ करें", "सभी बंद करें"))
+                    ?: findNodeContainingText(it, "Clear all")
+                    ?: findNodeContainingText(it, "Close all")
+            }
+            val clickable = clearBtn?.let { findClickableAncestor(it) }
+            if (clickable != null) {
+                clickable.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            } else {
+                // Fallback: swipe current card away and go Home
+                val (w, h) = getScreenSize()
+                performSwipe(w * 0.5f, h * 0.65f, w * 0.5f, h * 0.14f, 220L)
+                handler.postDelayed({ performGlobalAction(GLOBAL_ACTION_HOME) }, 350L)
+            }
+        }, 520L)
+    }
+
+    fun scheduleForceStopApp(appName: String) {
+        pendingTask = PendingTask(TaskType.FORCE_STOP_APP, payload = appName)
+    }
+
+    private fun handleForceStopApp(root: AccessibilityNodeInfo, task: PendingTask) {
+        if (task.step == 0) {
+            val stopBtn = findNodeByTextExact(root, listOf("Force stop", "जबरदस्ती रोकें", "Stop"))
+                ?: findNodeContainingText(root, "Force stop")
+            val clickable = stopBtn?.let { findClickableAncestor(it) }
+            if (clickable != null && clickable.isEnabled) {
+                lastActionTime = System.currentTimeMillis()
+                task.step = 1
+                clickable.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            }
+        } else if (task.step == 1) {
+            val confirmBtn = findNodeByTextExact(root, listOf("OK", "Force stop", "ठीक है", "Confirm"))
+            val clickable = confirmBtn?.let { findClickableAncestor(it) }
+            if (clickable != null) {
+                lastActionTime = System.currentTimeMillis()
+                clickable.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                pendingTask = null
+                handler.postDelayed({ performGlobalAction(GLOBAL_ACTION_HOME) }, 400L)
+            }
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // Instant Live Screen Share Capture (Android 11+)
     // -------------------------------------------------------------------------
 
     fun captureScreenBase64(callback: (String?) -> Unit) {
@@ -122,15 +184,11 @@ class ApexAccessibilityService : AccessibilityService() {
                         try {
                             val hwBitmap = Bitmap.wrapHardwareBuffer(screenshot.hardwareBuffer, screenshot.colorSpace)
                             screenshot.hardwareBuffer.close()
-                            if (hwBitmap == null) {
-                                callback(null)
-                                return
-                            }
+                            if (hwBitmap == null) { callback(null); return }
                             val swBitmap = hwBitmap.copy(Bitmap.Config.ARGB_8888, false)
                             hwBitmap.recycle()
 
-                            val maxDim = 960
-                            val scale = minOf(1f, maxDim.toFloat() / maxOf(swBitmap.width, swBitmap.height))
+                            val scale = minOf(1f, 960f / maxOf(swBitmap.width, swBitmap.height))
                             val resized = if (scale < 1f) {
                                 Bitmap.createScaledBitmap(
                                     swBitmap,
@@ -141,18 +199,15 @@ class ApexAccessibilityService : AccessibilityService() {
                             } else swBitmap
 
                             val baos = ByteArrayOutputStream()
-                            resized.compress(Bitmap.CompressFormat.JPEG, 72, baos)
+                            resized.compress(Bitmap.CompressFormat.JPEG, 70, baos)
                             resized.recycle()
-                            val b64 = Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP)
-                            callback(b64)
+                            callback(Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP))
                         } catch (_: Exception) {
                             callback(null)
                         }
                     }
 
-                    override fun onFailure(errorCode: Int) {
-                        callback(null)
-                    }
+                    override fun onFailure(errorCode: Int) { callback(null) }
                 }
             )
         } catch (_: Exception) {
@@ -161,7 +216,7 @@ class ApexAccessibilityService : AccessibilityService() {
     }
 
     // -------------------------------------------------------------------------
-    // Task Schedulers
+    // Task Schedulers & Automation Handlers
     // -------------------------------------------------------------------------
 
     fun scheduleWhatsAppSend(message: String) { pendingTask = PendingTask(TaskType.WHATSAPP_SEND, payload = message) }
@@ -171,22 +226,16 @@ class ApexAccessibilityService : AccessibilityService() {
     fun scheduleCrossAiPrompt(targetPackage: String, prompt: String) { pendingTask = PendingTask(TaskType.CROSS_AI_PROMPT, payload = prompt, targetPackage = targetPackage) }
     fun scheduleGoogleFlowPrompt(prompt: String) { pendingTask = PendingTask(TaskType.GOOGLE_FLOW_PROMPT, payload = prompt) }
 
-    // -------------------------------------------------------------------------
-    // Automation Handlers
-    // -------------------------------------------------------------------------
-
     private fun handleWhatsAppSend(root: AccessibilityNodeInfo, task: PendingTask) {
         val sendBtn = findNodeByViewId(root, "com.whatsapp:id/send")
             ?: findNodeByViewId(root, "com.whatsapp.w4b:id/send")
             ?: findNodeByContentDescription(root, listOf("Send", "भेजें"))
-
         if (sendBtn != null && sendBtn.isClickable) {
             lastActionTime = System.currentTimeMillis()
             sendBtn.performAction(AccessibilityNodeInfo.ACTION_CLICK)
             pendingTask = null
             return
         }
-
         if (task.payload.isNotBlank() && task.step == 0) {
             val entry = findNodeByViewId(root, "com.whatsapp:id/entry")
                 ?: findNodeByViewId(root, "com.whatsapp.w4b:id/entry")
@@ -215,7 +264,7 @@ class ApexAccessibilityService : AccessibilityService() {
                 }
             }
         }
-        if (System.currentTimeMillis() - task.createdAt > 2200L) {
+        if (System.currentTimeMillis() - task.createdAt > 2000L) {
             lastActionTime = System.currentTimeMillis()
             task.step = 1
             val (w, h) = getScreenSize()
@@ -235,7 +284,7 @@ class ApexAccessibilityService : AccessibilityService() {
                 return
             }
         }
-        if (task.step == 0 && System.currentTimeMillis() - task.createdAt > 1800L) {
+        if (task.step == 0 && System.currentTimeMillis() - task.createdAt > 1600L) {
             val appMatch = if (task.payload.isNotBlank()) findNodeContainingText(root, task.payload) else null
             val clickable = appMatch?.let { findClickableAncestor(it) }
             if (clickable != null) {
@@ -290,24 +339,20 @@ class ApexAccessibilityService : AccessibilityService() {
                 return
             }
         } else if (task.step == 1) {
-            val sendBtn = findNodeByContentDescription(
-                root,
-                listOf("Send", "Send prompt", "Submit", "भेजें", "Send message")
-            ) ?: findNodeByTextExact(root, listOf("Send", "Submit"))
-            if (sendBtn != null) {
-                val clickable = findClickableAncestor(sendBtn)
-                if (clickable != null) {
-                    lastActionTime = System.currentTimeMillis()
-                    clickable.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-                    pendingTask = null
-                }
+            val sendBtn = findNodeByContentDescription(root, listOf("Send", "Send prompt", "Submit", "भेजें", "Send message"))
+                ?: findNodeByTextExact(root, listOf("Send", "Submit"))
+            val clickable = sendBtn?.let { findClickableAncestor(it) }
+            if (clickable != null) {
+                lastActionTime = System.currentTimeMillis()
+                clickable.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                pendingTask = null
             }
         }
     }
 
     private fun handleGoogleFlowPrompt(root: AccessibilityNodeInfo, task: PendingTask) {
         if (task.payload.isBlank()) { pendingTask = null; return }
-        if (task.step == 0 && System.currentTimeMillis() - task.createdAt > 3000L) {
+        if (task.step == 0 && System.currentTimeMillis() - task.createdAt > 2800L) {
             val input = findFirstEditable(root)
             if (input != null) {
                 lastActionTime = System.currentTimeMillis()
@@ -325,26 +370,24 @@ class ApexAccessibilityService : AccessibilityService() {
 
     fun performTap(x: Float, y: Float) {
         val path = Path().apply { moveTo(x, y) }
-        val stroke = GestureDescription.StrokeDescription(path, 0L, 60L)
-        dispatchGesture(GestureDescription.Builder().addStroke(stroke).build(), null, null)
+        dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0L, 60L)).build(), null, null)
     }
 
-    fun performSwipe(x1: Float, y1: Float, x2: Float, y2: Float, durationMs: Long = 320L) {
+    fun performSwipe(x1: Float, y1: Float, x2: Float, y2: Float, durationMs: Long = 280L) {
         val path = Path().apply { moveTo(x1, y1); lineTo(x2, y2) }
-        val stroke = GestureDescription.StrokeDescription(path, 0L, durationMs.coerceIn(80L, 2000L))
-        dispatchGesture(GestureDescription.Builder().addStroke(stroke).build(), null, null)
+        dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0L, durationMs.coerceIn(80L, 2000L))).build(), null, null)
     }
 
     fun swipeReelUp() {
         val (w, h) = getScreenSize()
-        performSwipe(w * 0.5f, h * 0.78f, w * 0.5f, h * 0.22f, 260L)
+        performSwipe(w * 0.5f, h * 0.78f, w * 0.5f, h * 0.22f, 240L)
     }
 
     fun startContinuousReelScroll(intervalSec: Int = 12) {
         reelScrollIntervalMs = (intervalSec.coerceIn(4, 120) * 1000L)
         reelScrollActive = true
         handler.removeCallbacks(reelScrollRunnable)
-        handler.postDelayed(reelScrollRunnable, 2200L)
+        handler.postDelayed(reelScrollRunnable, 2000L)
     }
 
     fun stopContinuousReelScroll() {
