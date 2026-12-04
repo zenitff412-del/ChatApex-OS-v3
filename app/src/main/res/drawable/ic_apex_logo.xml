@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <path
+        android:fillColor="#0B0C0E"
+        android:pathData="M0,0h108v108h-108z" />
+
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#D0D4DC"
+        android:strokeWidth="1.2"
+        android:strokeAlpha="0.35"
+        android:pathData="M54,6 A48,48 0 1,1 53.99,6 Z" />
+
+    <!-- Sleek Platinum Geometric A Left Ribbon -->
+    <path
+        android:fillColor="#E8EAED"
+        android:pathData="M50,24 L58,24 L36,80 L25,80 Z" />
+
+    <!-- Sleek Silver Interlocking Right Ribbon -->
+    <path
+        android:fillColor="#B8BEC8"
+        android:pathData="M57,30 L64,30 L83,80 L72,80 L61,50 L57,38 Z" />
+
+    <!-- Curved Crossbar Ribbon -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M37,65 Q54,62 66,52 L69,60 Q55,71 34,73 Z" />
+
+    <!-- Minimal Luminous Center Prism Diamond -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,44 L58.5,52 L54,60 L49.5,52 Z" />
+</vector>

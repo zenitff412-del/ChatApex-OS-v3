@@ -1,0 +1,2731 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0B0C0E" />
+  <title>ChatApex OS</title>
+  <style>
+    :root {
+      --bg: #0B0C0E;
+      --surface: #14161A;
+      --surface2: #1C1F26;
+      --text: #F1F3F4;
+      --muted: #9AA0A6;
+      --accent: #E8EAED;
+      --accent-fg: #0B0C0E;
+      --border: rgba(255, 255, 255, 0.10);
+      --border-strong: rgba(255, 255, 255, 0.20);
+      --radius: 16px;
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Devanagari", sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      height: 100%;
+      width: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: background 0.25s ease, color 0.25s ease;
+    }
+
+    /* Minimal Splash */
+    #splash {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      transition: opacity 0.4s ease, visibility 0.4s ease;
+    }
+    #splash.hide { opacity: 0; visibility: hidden; pointer-events: none; }
+    .splash-logo {
+      width: 92px;
+      height: 92px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 1.5px solid var(--border-strong);
+      box-shadow: 0 0 36px rgba(255, 255, 255, 0.08);
+    }
+    .splash-title {
+      font-size: 19px;
+      font-weight: 700;
+      letter-spacing: 2.5px;
+      color: var(--text);
+    }
+    .splash-sub {
+      font-size: 11px;
+      letter-spacing: 1.5px;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+
+    /* Clean Top Bar (Gemini / ChatGPT style) */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 14px;
+      background: var(--bg);
+      border-bottom: 1px solid var(--border);
+      z-index: 20;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .brand-logo {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 1px solid var(--border-strong);
+    }
+    .brand-text h1 {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text);
+      letter-spacing: 0.2px;
+    }
+    .brand-status {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 10.5px;
+      color: var(--muted);
+    }
+    .status-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #34D399;
+    }
+    .status-dot.warn { background: #FBBF24; }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .pill-btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      height: 33px;
+      padding: 0 10px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+    }
+    .pill-btn:active { opacity: 0.75; }
+    .pill-btn.active {
+      background: var(--accent);
+      color: var(--accent-fg);
+      border-color: var(--accent);
+    }
+
+    /* Minimal Mode Tabs */
+    .mode-switcher {
+      display: flex;
+      gap: 6px;
+      padding: 7px 14px;
+      background: var(--bg);
+      border-bottom: 1px solid var(--border);
+    }
+    .mode-tab {
+      flex: 1;
+      padding: 7px 8px;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transition: all 0.18s ease;
+    }
+    .mode-tab.active {
+      background: var(--surface2);
+      border-color: var(--border-strong);
+      color: var(--text);
+    }
+
+    /* Live Screen Share Status Banner */
+    #screen-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 7px 14px;
+      background: var(--surface2);
+      border-bottom: 1px solid var(--border);
+      font-size: 11.5px;
+      color: var(--text);
+    }
+    #screen-banner.show { display: flex; }
+    .screen-banner-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    #screen-thumb {
+      width: 28px;
+      height: 44px;
+      object-fit: cover;
+      border-radius: 5px;
+      border: 1px solid var(--border-strong);
+      background: #000;
+    }
+
+    /* Views */
+    .view {
+      flex: 1;
+      display: none;
+      flex-direction: column;
+      overflow: hidden;
+      position: relative;
+    }
+    .view.active { display: flex; }
+
+    /* ==================== CHAT & STUDIO ==================== */
+    .chat-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px 14px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      scroll-behavior: smooth;
+    }
+
+    .welcome-card {
+      margin: 14px auto 4px;
+      max-width: 420px;
+      text-align: center;
+      padding: 18px 14px;
+    }
+    .welcome-logo {
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 1px solid var(--border-strong);
+      margin-bottom: 12px;
+    }
+    .welcome-card h2 {
+      font-size: 19px;
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: 6px;
+    }
+    .welcome-card p {
+      font-size: 12.5px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    .msg-row {
+      display: flex;
+      gap: 9px;
+      max-width: 100%;
+      animation: fadeUp 0.18s ease;
+    }
+    .msg-row.user { justify-content: flex-end; }
+    .msg-row.ai { justify-content: flex-start; align-items: flex-start; }
+
+    .ai-avatar {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 1px solid var(--border);
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+
+    .bubble {
+      max-width: 88%;
+      padding: 11px 14px;
+      border-radius: var(--radius);
+      font-size: 14px;
+      line-height: 1.55;
+      word-wrap: break-word;
+      overflow-wrap: anywhere;
+    }
+    .msg-row.user .bubble {
+      background: var(--surface2);
+      border: 1px solid var(--border-strong);
+      color: var(--text);
+      border-bottom-right-radius: 5px;
+    }
+    .msg-row.ai .bubble {
+      background: transparent;
+      color: var(--text);
+      padding: 4px 4px 6px 2px;
+    }
+
+    .user-att-preview {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+    .user-att-preview img {
+      width: 72px;
+      height: 72px;
+      object-fit: cover;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+    .file-pill-inline {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 8px;
+      border-radius: 7px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .action-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 8px;
+      margin-right: 6px;
+      padding: 5px 10px;
+      border-radius: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 11.5px;
+      font-weight: 500;
+    }
+
+    /* Code & Edited File Card */
+    .code-card {
+      margin: 10px 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    .code-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 7px 11px;
+      background: var(--surface2);
+      border-bottom: 1px solid var(--border);
+      font-size: 11px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .code-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+    .mini-btn {
+      background: var(--bg);
+      border: 1px solid var(--border-strong);
+      color: var(--text);
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-size: 10.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .mini-btn.accent {
+      background: var(--accent);
+      color: var(--accent-fg);
+      border-color: var(--accent);
+    }
+    .code-pre {
+      padding: 11px 12px;
+      overflow-x: auto;
+      font-family: "JetBrains Mono", "Fira Code", monospace;
+      font-size: 12px;
+      line-height: 1.5;
+      color: var(--text);
+      white-space: pre;
+    }
+
+    /* Script Card */
+    .script-card {
+      margin: 10px 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--accent);
+      border-radius: 12px;
+      padding: 11px 12px;
+    }
+    .script-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      letter-spacing: 0.6px;
+    }
+    .script-tag {
+      display: inline-block;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 10.5px;
+      font-weight: 700;
+      margin-right: 4px;
+    }
+
+    /* Generated Media Cards (Image / Thumbnail / Video / Music / Voiceover) */
+    .media-card {
+      margin-top: 10px;
+      border-radius: 13px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: var(--surface);
+    }
+    .media-card img, .media-card video {
+      width: 100%;
+      display: block;
+      max-height: 360px;
+      object-fit: cover;
+      background: #000;
+    }
+    .media-card audio {
+      width: 100%;
+      padding: 10px;
+    }
+    .media-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 10px;
+      background: var(--surface2);
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .media-caption {
+      font-size: 11px;
+      color: var(--muted);
+      flex: 1;
+      min-width: 120px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* Typing Dots */
+    .typing-dots { display: inline-flex; gap: 5px; padding: 6px 2px; }
+    .typing-dots span {
+      width: 6px; height: 6px; border-radius: 50%;
+      background: var(--muted);
+      animation: bounceDot 1.2s infinite ease-in-out;
+    }
+    .typing-dots span:nth-child(2) { animation-delay: 0.2s; }
+    .typing-dots span:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes bounceDot {
+      0%, 80%, 100% { transform: scale(0.5); opacity: 0.35; }
+      40% { transform: scale(1.1); opacity: 1; }
+    }
+
+    /* Quick Action Chips */
+    .chips-bar {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding: 6px 14px 6px;
+      scrollbar-width: none;
+    }
+    .chips-bar::-webkit-scrollbar { display: none; }
+    .chip {
+      flex-shrink: 0;
+      padding: 6px 11px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 11.5px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .chip:active { background: var(--surface2); }
+
+    /* Attachment Preview Bar above Composer */
+    #attach-bar {
+      display: none;
+      gap: 8px;
+      overflow-x: auto;
+      padding: 6px 14px 4px;
+      background: var(--bg);
+    }
+    #attach-bar.show { display: flex; }
+    .att-chip {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 8px;
+      border-radius: 10px;
+      background: var(--surface2);
+      border: 1px solid var(--border-strong);
+      font-size: 11px;
+      color: var(--text);
+      flex-shrink: 0;
+    }
+    .att-chip img {
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      object-fit: cover;
+    }
+    .att-rm {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      font-size: 13px;
+      cursor: pointer;
+      padding-left: 3px;
+    }
+
+    /* Minimal Composer */
+    .composer-wrap {
+      padding: 6px 12px calc(10px + env(safe-area-inset-bottom));
+      background: var(--bg);
+    }
+    .composer {
+      display: flex;
+      align-items: flex-end;
+      gap: 7px;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 24px;
+      padding: 6px 7px 6px 8px;
+    }
+    .composer textarea {
+      flex: 1;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: var(--text);
+      font-size: 14px;
+      line-height: 1.4;
+      max-height: 110px;
+      resize: none;
+      padding: 7px 2px;
+      font-family: inherit;
+    }
+    .composer textarea::placeholder { color: var(--muted); }
+    .circle-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: var(--surface2);
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      font-size: 15px;
+    }
+    .circle-btn.listening {
+      background: #EF4444;
+      border-color: #EF4444;
+      color: #FFF;
+    }
+    .circle-btn.send {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--accent-fg);
+      font-weight: 800;
+    }
+
+    /* ==================== VOICE LIVE MODE ==================== */
+    #view-live {
+      align-items: center;
+      justify-content: space-between;
+      padding: 24px 20px calc(26px + env(safe-area-inset-bottom));
+      background: var(--bg);
+    }
+    .live-header { text-align: center; }
+    .live-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.8px;
+    }
+    .live-state-text { margin-top: 8px; font-size: 13px; color: var(--muted); }
+
+    .orb-stage {
+      position: relative;
+      width: 220px;
+      height: 220px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .orb-ring {
+      position: absolute;
+      border-radius: 50%;
+      pointer-events: none;
+      transition: transform 0.08s linear;
+    }
+    .orb-ring.r1 {
+      width: 214px; height: 214px;
+      border: 1px solid var(--border-strong);
+      box-shadow: 0 0 40px rgba(255, 255, 255, 0.06);
+    }
+    .orb-ring.r2 {
+      width: 176px; height: 176px;
+      border: 1.5px solid var(--accent);
+      opacity: 0.45;
+    }
+    .orb-core {
+      width: 136px; height: 136px;
+      border-radius: 50%;
+      border: 2px solid var(--border-strong);
+      overflow: hidden;
+      background: #0B0C0E;
+      position: relative;
+      z-index: 3;
+      cursor: pointer;
+    }
+    .orb-core img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+    .orb-stage.speaking .orb-ring.r2 { animation: orbSpeak 1s ease-in-out infinite; }
+    @keyframes orbSpeak {
+      0%, 100% { transform: scale(1); opacity: 0.35; }
+      50% { transform: scale(1.13); opacity: 0.85; }
+    }
+
+    .live-transcript-box {
+      width: 100%;
+      max-width: 440px;
+      min-height: 88px;
+      max-height: 155px;
+      overflow-y: auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 14px;
+      text-align: center;
+    }
+    .live-user-line { font-size: 13.5px; color: var(--text); font-weight: 600; margin-bottom: 5px; }
+    .live-ai-line { font-size: 13px; color: var(--muted); line-height: 1.45; }
+
+    .live-controls { display: flex; align-items: center; gap: 14px; }
+    .live-ctrl-btn {
+      width: 54px; height: 54px;
+      border-radius: 50%;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 19px;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer;
+    }
+    .live-ctrl-btn.active { background: var(--accent); color: var(--accent-fg); }
+    .live-ctrl-btn.end {
+      background: #EF4444;
+      border-color: #EF4444;
+      color: #FFF;
+      width: 60px; height: 60px;
+    }
+
+    /* ==================== YOUTUBE STUDIO VIEW ==================== */
+    #view-youtube {
+      overflow-y: auto;
+      padding: 14px 16px 32px;
+      gap: 14px;
+    }
+
+    /* ==================== SETTINGS & THEME HUB MODAL ==================== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(0, 0, 0, 0.72);
+      backdrop-filter: blur(6px);
+      display: none;
+      justify-content: flex-end;
+    }
+    .modal-backdrop.open { display: flex; }
+    .settings-sheet {
+      width: min(100%, 460px);
+      height: 100%;
+      background: var(--bg);
+      border-left: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .sheet-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+    }
+    .sheet-header h2 { font-size: 15.5px; color: var(--text); font-weight: 700; }
+    .sheet-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px 16px 32px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 13px;
+    }
+    .card-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: 8px;
+    }
+    .field-label {
+      display: block;
+      font-size: 11px;
+      color: var(--muted);
+      margin: 8px 0 4px;
+    }
+    .input, .select, .textarea {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      padding: 9px 11px;
+      color: var(--text);
+      font-size: 13px;
+      outline: none;
+      font-family: inherit;
+    }
+    .input:focus, .select:focus, .textarea:focus { border-color: var(--accent); }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 7px 0;
+      gap: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .toggle-row:last-child { border-bottom: none; }
+    .toggle-label { font-size: 12.5px; color: var(--text); }
+    .toggle-sub { font-size: 11px; color: var(--muted); }
+    .switch { position: relative; width: 42px; height: 23px; flex-shrink: 0; }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute; inset: 0; background: #2D313A;
+      border-radius: 999px; cursor: pointer; transition: 0.2s;
+    }
+    .slider:before {
+      content: ""; position: absolute; height: 17px; width: 17px;
+      left: 3px; bottom: 3px; background: #FFF; border-radius: 50%; transition: 0.2s;
+    }
+    .switch input:checked + .slider { background: #34D399; }
+    .switch input:checked + .slider:before { transform: translateX(19px); }
+
+    .perm-btn {
+      width: 100%;
+      margin-top: 7px;
+      padding: 9px 11px;
+      border-radius: 10px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+    }
+    .perm-pill {
+      font-size: 10.5px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(239, 68, 68, 0.2);
+      color: #FCA5A5;
+    }
+    .perm-pill.ok {
+      background: rgba(52, 211, 153, 0.2);
+      color: #6EE7B7;
+    }
+
+    .theme-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 7px;
+      margin-top: 6px;
+    }
+    .theme-opt {
+      padding: 9px 10px;
+      border-radius: 10px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: left;
+    }
+    .theme-opt.active { border-color: var(--accent); background: var(--surface2); }
+
+    .primary-btn {
+      width: 100%;
+      padding: 11px;
+      border-radius: 12px;
+      border: none;
+      background: var(--accent);
+      color: var(--accent-fg);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      margin-top: 8px;
+    }
+
+    .progress-bar-bg {
+      width: 100%;
+      height: 7px;
+      border-radius: 999px;
+      background: var(--bg);
+      overflow: hidden;
+      margin-top: 8px;
+    }
+    .progress-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: #34D399;
+      transition: width 0.25s ease;
+    }
+
+    /* Live Code Preview Modal */
+    #preview-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 200;
+      background: rgba(0, 0, 0, 0.88);
+      display: none;
+      flex-direction: column;
+    }
+    #preview-modal.open { display: flex; }
+    .preview-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 14px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 700;
+    }
+    #preview-frame { flex: 1; width: 100%; border: none; background: #FFF; }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(5px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Splash Screen -->
+  <div id="splash">
+    <img src="apex_logo_circle.png" alt="ChatApex OS" class="splash-logo" />
+    <div class="splash-title">CHATAPEX OS</div>
+    <div class="splash-sub">Gemini 4 • Omni • Lyria • Automation</div>
+  </div>
+
+  <!-- Top Header -->
+  <header class="topbar">
+    <div class="brand">
+      <img src="apex_logo_circle.png" alt="ChatApex Logo" class="brand-logo" />
+      <div class="brand-text">
+        <h1>ChatApex OS</h1>
+        <div class="brand-status">
+          <span id="top-status-dot" class="status-dot"></span>
+          <span id="top-status-text">gemini-4-hydrogen</span>
+        </div>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <button class="pill-btn" id="btn-screen-toggle" title="Live Screen Share">📱 Screen</button>
+      <button class="pill-btn" id="btn-lang-cycle" title="Speech Language">Hi/En</button>
+      <button class="pill-btn" id="btn-open-settings" title="Plugins, Themes & Settings">⚙</button>
+    </div>
+  </header>
+
+  <!-- Minimal Mode Switcher -->
+  <nav class="mode-switcher">
+    <button class="mode-tab active" id="tab-chat">✦ Chat</button>
+    <button class="mode-tab" id="tab-live">◉ Live</button>
+    <button class="mode-tab" id="tab-youtube">📺 YT Studio</button>
+  </nav>
+
+  <!-- Live Screen Share Pill -->
+  <div id="screen-banner">
+    <div class="screen-banner-left">
+      <img id="screen-thumb" alt="Live Screen" />
+      <div>
+        <div style="font-weight:700;">Live Screen Share Active</div>
+        <div style="font-size:10.5px;color:var(--muted);">ChatApex can see your screen in real time</div>
+      </div>
+    </div>
+    <button class="mini-btn" id="btn-stop-screen">Stop</button>
+  </div>
+
+  <!-- ==================== VIEW 1: CHAT & CREATIVE STUDIO ==================== -->
+  <main id="view-chat" class="view active">
+    <div class="chat-scroll" id="chat-messages">
+      <div class="welcome-card">
+        <img src="apex_logo_circle.png" alt="ChatApex OS" class="welcome-logo" />
+        <h2>How can I help you today?</h2>
+        <p>One Google AI Studio key for Gemini 4 Chat &amp; File Editing, Nano Banana Pro Thumbnails, Omni 1.2 Flash Videos, Lyria 3.5 Music, Gemini 3.8 Voiceovers, Live Screen Share &amp; Device Automation.</p>
+      </div>
+    </div>
+
+    <div class="chips-bar">
+      <button class="chip" data-prompt="Create a viral 16:9 YouTube thumbnail for an AI tech video with bold high-contrast text 'AI OS 2026'">🖼 Thumbnail</button>
+      <button class="chip" data-prompt="Generate a 10-second cinematic video of a futuristic neon Tokyo rain street with native sound">🎬 Video</button>
+      <button class="chip" data-prompt="Create a 30-second dark cinematic phonk background music track">🎵 Music</button>
+      <button class="chip" data-prompt="Generate a dramatic Hindi voiceover: 'Aaj ki raat kuch aisa hone wala hai jo sab badal dega.'">🎙 Voiceover</button>
+      <button class="chip" data-prompt="Who created ChatApex OS?">✦ Creator</button>
+      <button class="chip" data-prompt="Create a sleek minimalist stopwatch in HTML CSS JS">💻 Code</button>
+    </div>
+
+    <!-- Attached Reference Images & Files Bar -->
+    <div id="attach-bar"></div>
+    <input type="file" id="file-picker" multiple accept="image/*,.txt,.md,.html,.css,.js,.json,.py,.kt,.xml,.csv,.java,.ts,.pdf" style="display:none;" />
+
+    <div class="composer-wrap">
+      <div class="composer">
+        <button class="circle-btn" id="btn-attach" title="Attach Reference Images or Files to Edit">＋</button>
+        <textarea id="chat-input" rows="1" placeholder="Ask anything, attach files/images, or command your phone..."></textarea>
+        <button class="circle-btn" id="btn-chat-mic" title="Native Voice Input">🎙</button>
+        <button class="circle-btn send" id="btn-chat-send" title="Send">↑</button>
+      </div>
+    </div>
+  </main>
+
+  <!-- ==================== VIEW 2: VOICE LIVE MODE ==================== -->
+  <section id="view-live" class="view">
+    <div class="live-header">
+      <div class="live-badge">● APEX VOICE LIVE</div>
+      <div class="live-state-text" id="live-state-label">Tap the Apex Orb to speak</div>
+    </div>
+
+    <div class="orb-stage" id="orb-stage">
+      <div class="orb-ring r1" id="orb-r1"></div>
+      <div class="orb-ring r2" id="orb-r2"></div>
+      <div class="orb-core" id="orb-core" title="Tap to Listen or Interrupt">
+        <img src="apex_logo_circle.png" alt="Apex Live Orb" />
+      </div>
+    </div>
+
+    <div class="live-transcript-box">
+      <div class="live-user-line" id="live-user-text">Speak in Hindi, Hinglish, or English...</div>
+      <div class="live-ai-line" id="live-ai-text">Turn on Screen Share below so Apex can see your screen live.</div>
+    </div>
+
+    <div class="live-controls">
+      <button class="live-ctrl-btn" id="btn-live-screen" title="Live Screen Share">📱</button>
+      <button class="live-ctrl-btn" id="btn-live-mute" title="Mute / Unmute">🎙</button>
+      <button class="live-ctrl-btn end" id="btn-live-end" title="End Live">✕</button>
+      <button class="live-ctrl-btn" id="btn-live-lang" title="Toggle Hi/En">अ/A</button>
+    </div>
+  </section>
+
+  <!-- ==================== VIEW 3: YOUTUBE STUDIO & SCHEDULER ==================== -->
+  <section id="view-youtube" class="view">
+    <div class="card">
+      <div class="card-title">
+        <span>📺 Connect Gmail &amp; YouTube Channel</span>
+        <span class="perm-pill" id="yt-conn-pill">Not Connected</span>
+      </div>
+      <div id="yt-channel-info" style="font-size:12px;color:var(--muted);margin-bottom:8px;">
+        Sign in with Google to connect your YouTube channel and upload or schedule videos directly from ChatApex OS.
+      </div>
+      <label class="field-label">Google Cloud OAuth Client ID (Android / Web with redirect <code>com.zenit.chatapex:/oauth2redirect</code>)</label>
+      <input type="text" id="yt-client-id" class="input" placeholder="123456789-xxxx.apps.googleusercontent.com" />
+      <button class="primary-btn" id="btn-yt-oauth">🔑 Sign in with Gmail &amp; Connect YouTube</button>
+
+      <label class="field-label" style="margin-top:10px;">Or Paste Google OAuth Access Token Directly</label>
+      <div style="display:flex;gap:6px;">
+        <input type="password" id="yt-access-token" class="input" placeholder="ya29.a0..." />
+        <button class="mini-btn accent" id="btn-yt-verify" style="white-space:nowrap;">Verify</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span>⬆ Upload &amp; Schedule YouTube Video</span></div>
+      <button class="perm-btn" id="btn-yt-pick-video">
+        <span id="yt-video-label">Select Video from Phone (or use Omni Video)</span>
+        <span>📁 Pick</span>
+      </button>
+
+      <label class="field-label">Video Title</label>
+      <input type="text" id="yt-title" class="input" placeholder="My Next Viral Video..." />
+
+      <label class="field-label">Description</label>
+      <textarea id="yt-desc" class="textarea" rows="3" placeholder="Video description & hashtags..."></textarea>
+
+      <label class="field-label">Tags (comma separated)</label>
+      <input type="text" id="yt-tags" class="input" placeholder="ai, shorts, chatapex, zenit" />
+
+      <label class="field-label">Privacy Status</label>
+      <select id="yt-privacy" class="select">
+        <option value="private">Private / Scheduled</option>
+        <option value="unlisted">Unlisted</option>
+        <option value="public">Public (Publish Immediately)</option>
+      </select>
+
+      <label class="field-label">Schedule Publish Date &amp; Time (Optional — leave empty to upload now)</label>
+      <input type="datetime-local" id="yt-schedule" class="input" />
+
+      <div class="progress-bar-bg"><div class="progress-bar-fill" id="yt-progress-fill"></div></div>
+      <div id="yt-progress-text" style="font-size:11.5px;color:var(--muted);margin-top:5px;">Ready to upload.</div>
+
+      <button class="primary-btn" id="btn-yt-upload">🚀 Upload / Schedule to YouTube</button>
+    </div>
+  </section>
+
+  <!-- ==================== PLUGINS, THEMES & SETTINGS HUB ==================== -->
+  <div class="modal-backdrop" id="settings-modal">
+    <div class="settings-sheet">
+      <div class="sheet-header">
+        <h2>⚙ ChatApex Hub &amp; Themes</h2>
+        <button class="pill-btn" id="btn-close-settings">✕ Close</button>
+      </div>
+      <div class="sheet-body">
+
+        <!-- 1. Single Google AI Studio API Key (All Latest 2026 Models) -->
+        <div class="card">
+          <div class="card-title"><span>✦ Google AI Studio (1 Key = All Models)</span></div>
+          <label class="field-label">Google AI Studio API Key</label>
+          <input type="password" id="cfg-api-key" class="input" placeholder="AIzaSy..." />
+
+          <label class="field-label">Chat, Vision &amp; File Editor Model</label>
+          <select id="cfg-model" class="select">
+            <option value="gemini-4-hydrogen">gemini-4-hydrogen (Default Flagship Fast)</option>
+            <option value="gemini-4-carbon">gemini-4-carbon (Strongest Reasoning &amp; Code)</option>
+            <option value="gemini-4-neon">gemini-4-neon (Frontier Intelligence)</option>
+            <option value="gemini-3.8-flash">gemini-3.8-flash (High-Intelligence Flash)</option>
+            <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Fastest Low-Cost)</option>
+          </select>
+
+          <label class="field-label">Image &amp; Thumbnail Model (Nano Banana)</label>
+          <select id="cfg-image-model" class="select">
+            <option value="gemini-nano-banana-2.1">gemini-nano-banana-2.1 (Default High-Efficiency)</option>
+            <option value="gemini-3-pro-image">gemini-3-pro-image (Nano Banana Pro — 4K Thumbnails)</option>
+            <option value="gemini-3.1-flash-image">gemini-3.1-flash-image (Nano Banana 2)</option>
+            <option value="gemini-3.1-flash-lite-image">gemini-3.1-flash-lite-image (Ultra Fast)</option>
+          </select>
+
+          <label class="field-label">Video Generation Model</label>
+          <select id="cfg-video-model" class="select">
+            <option value="gemini-omni-1.2-flash">gemini-omni-1.2-flash (3–15s Native Audio Video)</option>
+          </select>
+
+          <label class="field-label">Music Generation Model</label>
+          <select id="cfg-music-model" class="select">
+            <option value="lyria-3.5">lyria-3.5 (Full-Length 44.1kHz Stereo Songs)</option>
+            <option value="lyria-3-clip-preview">lyria-3-clip-preview (30s High-Fidelity Clips)</option>
+          </select>
+        </div>
+
+        <!-- 2. Modular Custom Theme Engine (.apextheme.json) -->
+        <div class="card">
+          <div class="card-title"><span>🎨 Theme Engine (Import from Your Website)</span></div>
+          <div class="theme-grid">
+            <button class="theme-opt" data-theme="obsidian">● Obsidian Clean</button>
+            <button class="theme-opt" data-theme="light">○ Pure Light</button>
+            <button class="theme-opt" data-theme="royal">✦ Royal Gold</button>
+            <button class="theme-opt" data-theme="midnight">◐ Midnight Slate</button>
+          </div>
+
+          <input type="file" id="theme-file-input" accept=".json,.apextheme.json" style="display:none;" />
+          <div style="display:flex;gap:6px;margin-top:8px;">
+            <button class="perm-btn" id="btn-import-theme" style="margin-top:0;"><span>📥 Import .json Theme</span></button>
+            <button class="perm-btn" id="btn-export-theme" style="margin-top:0;"><span>📤 Export Template</span></button>
+          </div>
+
+          <label class="field-label">Load Theme Directly from Website URL (.json)</label>
+          <div style="display:flex;gap:6px;">
+            <input type="url" id="cfg-theme-url" class="input" placeholder="https://your-themes-site.com/dark.json" />
+            <button class="mini-btn accent" id="btn-load-theme-url">Apply</button>
+          </div>
+        </div>
+
+        <!-- 3. Voiceover / TTS Studio (Gemini 3.8 Flash TTS) -->
+        <div class="card">
+          <div class="card-title">
+            <span>🔊 Voiceover Studio (Gemini 3.8 TTS)</span>
+            <label class="switch"><input type="checkbox" id="plg-tts-enabled" checked /><span class="slider"></span></label>
+          </div>
+          <label class="field-label">TTS Model</label>
+          <select id="cfg-tts-model" class="select">
+            <option value="gemini-3.8-flash-tts">gemini-3.8-flash-tts (Flagship 132 Languages)</option>
+            <option value="gemini-3.8-flash-lite-tts">gemini-3.8-flash-lite-tts (Fast Studio)</option>
+          </select>
+          <label class="field-label">Default / Custom Voice ID</label>
+          <input type="text" id="cfg-tts-custom-voice" class="input" value="Alro" />
+          <label class="field-label">Preset Voices</label>
+          <select id="cfg-tts-preset" class="select">
+            <option value="Alro">Alro (Custom Default)</option>
+            <option value="Orus">Orus (Deep Authoritative)</option>
+            <option value="Alnilam">Alnilam (Calm Studio)</option>
+            <option value="Aoede">Aoede (Warm Expressive)</option>
+            <option value="Charon">Charon (Cinematic)</option>
+            <option value="Fenrir">Fenrir (Energetic)</option>
+            <option value="Kore">Kore (Clear Natural)</option>
+            <option value="Puck">Puck (Upbeat)</option>
+          </select>
+          <div class="toggle-row" style="margin-top:6px;">
+            <div class="toggle-label">Offline Android Hindi/English Fallback</div>
+            <label class="switch"><input type="checkbox" id="plg-tts-offline" checked /><span class="slider"></span></label>
+          </div>
+        </div>
+
+        <!-- 4. Wake Word, Background & Gemini-Style Floating Overlay -->
+        <div class="card">
+          <div class="card-title"><span>⚡ Background, Wake Word &amp; Floating Overlay</span></div>
+          <div class="toggle-row">
+            <div>
+              <div class="toggle-label">Always-Active Foreground Service</div>
+              <div class="toggle-sub">WakeLock + Persistent Notification</div>
+            </div>
+            <label class="switch"><input type="checkbox" id="cfg-bg-service" /><span class="slider"></span></label>
+          </div>
+          <div class="toggle-row">
+            <div>
+              <div class="toggle-label">"Hey Apex" Strong Wake Word</div>
+              <div class="toggle-sub">Hindi + English phonetic triggers</div>
+            </div>
+            <label class="switch"><input type="checkbox" id="cfg-wake-word" /><span class="slider"></span></label>
+          </div>
+          <div class="toggle-row">
+            <div>
+              <div class="toggle-label">Pop Up Floating Logo Overlay on Wake</div>
+              <div class="toggle-sub">Gemini-style bottom sheet over any app</div>
+            </div>
+            <label class="switch"><input type="checkbox" id="cfg-overlay-wake" checked /><span class="slider"></span></label>
+          </div>
+          <button class="perm-btn" id="btn-test-overlay"><span>✨ Preview Floating Overlay Now</span><span>↗</span></button>
+        </div>
+
+        <!-- 5. Plugins & Automation Toggles -->
+        <div class="card">
+          <div class="card-title"><span>🔌 Creative &amp; Automation Modules</span></div>
+          <div class="toggle-row">
+            <div class="toggle-label">Google Flow Bridge (labs.google/fx/tools/flow)</div>
+            <label class="switch"><input type="checkbox" id="plg-flow-enabled" checked /><span class="slider"></span></label>
+          </div>
+          <div class="toggle-row">
+            <div class="toggle-label">Coding Live Preview &amp; Script Studio</div>
+            <label class="switch"><input type="checkbox" id="plg-studio-enabled" checked /><span class="slider"></span></label>
+          </div>
+          <div class="toggle-row">
+            <div class="toggle-label">WhatsApp, Calling, SMS &amp; Contacts</div>
+            <label class="switch"><input type="checkbox" id="auto-comms" checked /><span class="slider"></span></label>
+          </div>
+          <div class="toggle-row">
+            <div class="toggle-label">YouTube, Play Store &amp; Auto Reels Scroll</div>
+            <label class="switch"><input type="checkbox" id="auto-media" checked /><span class="slider"></span></label>
+          </div>
+          <div class="toggle-row">
+            <div class="toggle-label">Cross-AI (Gemini/ChatGPT) &amp; OS Gestures</div>
+            <label class="switch"><input type="checkbox" id="auto-os" checked /><span class="slider"></span></label>
+          </div>
+          <label class="field-label">Custom Webhook URL (Optional)</label>
+          <input type="url" id="cfg-webhook-url" class="input" placeholder="https://your-api.com/webhook" />
+        </div>
+
+        <!-- 6. One-Tap Permission Manager -->
+        <div class="card">
+          <div class="card-title">
+            <span>🛡 One-Tap Permission Manager</span>
+            <button class="mini-btn" id="btn-refresh-perms">↻ Refresh</button>
+          </div>
+          <button class="perm-btn" id="perm-overlay"><span>Floating Overlay (Display Over Apps)</span><span class="perm-pill" id="pill-ov">Check</span></button>
+          <button class="perm-btn" id="perm-accessibility"><span>Accessibility Service (Automation &amp; Screen)</span><span class="perm-pill" id="pill-acc">Check</span></button>
+          <button class="perm-btn" id="perm-battery"><span>Battery Optimization (Unrestricted)</span><span class="perm-pill" id="pill-bat">Check</span></button>
+          <button class="perm-btn" id="perm-core"><span>Mic, Phone, SMS, Contacts &amp; Media</span><span class="perm-pill" id="pill-core">Check</span></button>
+          <button class="perm-btn" id="perm-files"><span>All Files Access</span><span class="perm-pill" id="pill-files">Check</span></button>
+        </div>
+
+        <button class="primary-btn" id="btn-save-settings">Save Configuration</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Live Code Preview Modal -->
+  <div id="preview-modal">
+    <div class="preview-bar">
+      <span>Live Code Preview</span>
+      <button class="pill-btn" id="btn-close-preview">✕ Close</button>
+    </div>
+    <iframe id="preview-frame" sandbox="allow-scripts allow-forms allow-modals"></iframe>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const isAndroid = typeof window.ApexNative !== "undefined";
+
+      // =========================================================================
+      // Built-in Minimal Theme Presets + Custom Website JSON Theme Schema
+      // =========================================================================
+      const THEME_PRESETS = {
+        obsidian: {
+          name: "Obsidian Clean",
+          vars: {
+            "--bg": "#0B0C0E",
+            "--surface": "#14161A",
+            "--surface2": "#1C1F26",
+            "--text": "#F1F3F4",
+            "--muted": "#9AA0A6",
+            "--accent": "#E8EAED",
+            "--accent-fg": "#0B0C0E",
+            "--border": "rgba(255,255,255,0.10)",
+            "--border-strong": "rgba(255,255,255,0.20)",
+            "--radius": "16px"
+          }
+        },
+        light: {
+          name: "Pure Light",
+          vars: {
+            "--bg": "#FFFFFF",
+            "--surface": "#F4F5F7",
+            "--surface2": "#EAECEF",
+            "--text": "#111318",
+            "--muted": "#5F6368",
+            "--accent": "#111318",
+            "--accent-fg": "#FFFFFF",
+            "--border": "rgba(0,0,0,0.09)",
+            "--border-strong": "rgba(0,0,0,0.18)",
+            "--radius": "16px"
+          }
+        },
+        royal: {
+          name: "Royal Gold",
+          vars: {
+            "--bg": "#09080B",
+            "--surface": "#141218",
+            "--surface2": "#1E1A22",
+            "--text": "#F6F2E9",
+            "--muted": "#A39B8F",
+            "--accent": "#D4AF37",
+            "--accent-fg": "#09080B",
+            "--border": "rgba(212,175,55,0.22)",
+            "--border-strong": "rgba(212,175,55,0.42)",
+            "--radius": "16px"
+          }
+        },
+        midnight: {
+          name: "Midnight Slate",
+          vars: {
+            "--bg": "#0B1120",
+            "--surface": "#111827",
+            "--surface2": "#1E293B",
+            "--text": "#F8FAFC",
+            "--muted": "#94A3B8",
+            "--accent": "#38BDF8",
+            "--accent-fg": "#0B1120",
+            "--border": "rgba(148,163,184,0.16)",
+            "--border-strong": "rgba(148,163,184,0.32)",
+            "--radius": "16px"
+          }
+        }
+      };
+
+      const DEFAULT_CONFIG = {
+        apiKey: "",
+        model: "gemini-4-hydrogen",
+        imageModel: "gemini-nano-banana-2.1",
+        videoModel: "gemini-omni-1.2-flash",
+        musicModel: "lyria-3.5",
+        ttsModel: "gemini-3.8-flash-tts",
+        ttsEnabled: true,
+        ttsCustomVoice: "Alro",
+        ttsPreset: "Alro",
+        ttsOfflineFallback: true,
+        flowEnabled: true,
+        studioEnabled: true,
+        autoComms: true,
+        autoMedia: true,
+        autoOs: true,
+        webhookUrl: "",
+        bgService: false,
+        wakeWord: false,
+        overlayOnWake: true,
+        speechLang: "en-IN",
+        themeId: "obsidian",
+        customTheme: null,
+        ytClientId: "",
+        ytAccessToken: "",
+        ytChannelTitle: "",
+        ytUserEmail: ""
+      };
+
+      let cfg = loadConfig();
+      let currentMode = "chat";
+      let chatHistory = [];
+      let pendingAttachments = []; // { name, kind: 'image'|'text', mimeType, base64, textContent, dataUrl }
+      let isBusy = false;
+      let micState = "IDLE";
+      let liveMuted = false;
+      let isSpeakingAudio = false;
+      let currentAudio = null;
+      let liveResumeTimer = null;
+
+      // Live Screen Share state
+      let screenShareActive = false;
+      let latestScreenBase64 = "";
+      let screenFrameResolver = null;
+
+      // YouTube Uploader selected source (phone URI or Omni base64 MP4)
+      let selectedYtVideoSource = "";
+
+      const LANG_MODES = [
+        { code: "en-IN", label: "Hi/En" },
+        { code: "hi-IN", label: "हिन्दी" },
+        { code: "en-US", label: "EN" }
+      ];
+
+      function loadConfig() {
+        try {
+          const raw = localStorage.getItem("chatapex_flagship_v3");
+          return raw ? Object.assign({}, DEFAULT_CONFIG, JSON.parse(raw)) : Object.assign({}, DEFAULT_CONFIG);
+        } catch (e) {
+          return Object.assign({}, DEFAULT_CONFIG);
+        }
+      }
+
+      function saveConfig() {
+        try { localStorage.setItem("chatapex_flagship_v3", JSON.stringify(cfg)); } catch (e) {}
+      }
+
+      // =========================================================================
+      // DOM Elements
+      // =========================================================================
+      const el = {
+        splash: document.getElementById("splash"),
+        statusDot: document.getElementById("top-status-dot"),
+        statusText: document.getElementById("top-status-text"),
+        btnScreenToggle: document.getElementById("btn-screen-toggle"),
+        btnLangCycle: document.getElementById("btn-lang-cycle"),
+        btnOpenSettings: document.getElementById("btn-open-settings"),
+        btnCloseSettings: document.getElementById("btn-close-settings"),
+        settingsModal: document.getElementById("settings-modal"),
+        screenBanner: document.getElementById("screen-banner"),
+        screenThumb: document.getElementById("screen-thumb"),
+        btnStopScreen: document.getElementById("btn-stop-screen"),
+        tabChat: document.getElementById("tab-chat"),
+        tabLive: document.getElementById("tab-live"),
+        tabYoutube: document.getElementById("tab-youtube"),
+        viewChat: document.getElementById("view-chat"),
+        viewLive: document.getElementById("view-live"),
+        viewYoutube: document.getElementById("view-youtube"),
+        chatMessages: document.getElementById("chat-messages"),
+        chatInput: document.getElementById("chat-input"),
+        attachBar: document.getElementById("attach-bar"),
+        filePicker: document.getElementById("file-picker"),
+        btnAttach: document.getElementById("btn-attach"),
+        btnChatMic: document.getElementById("btn-chat-mic"),
+        btnChatSend: document.getElementById("btn-chat-send"),
+        orbStage: document.getElementById("orb-stage"),
+        orbCore: document.getElementById("orb-core"),
+        orbR1: document.getElementById("orb-r1"),
+        orbR2: document.getElementById("orb-r2"),
+        liveStateLabel: document.getElementById("live-state-label"),
+        liveUserText: document.getElementById("live-user-text"),
+        liveAiText: document.getElementById("live-ai-text"),
+        btnLiveScreen: document.getElementById("btn-live-screen"),
+        btnLiveMute: document.getElementById("btn-live-mute"),
+        btnLiveEnd: document.getElementById("btn-live-end"),
+        btnLiveLang: document.getElementById("btn-live-lang"),
+        previewModal: document.getElementById("preview-modal"),
+        previewFrame: document.getElementById("preview-frame"),
+        btnClosePreview: document.getElementById("btn-close-preview")
+      };
+
+      setTimeout(() => el.splash.classList.add("hide"), 850);
+
+      // =========================================================================
+      // Theme Engine (Built-in + .apextheme.json Import / Export / URL)
+      // =========================================================================
+      function applyTheme(themeObj) {
+        if (!themeObj || !themeObj.vars) return;
+        const root = document.documentElement;
+        Object.keys(themeObj.vars).forEach((k) => {
+          if (k.startsWith("--")) root.style.setProperty(k, themeObj.vars[k]);
+        });
+        document.querySelectorAll(".theme-opt").forEach((b) => {
+          b.classList.toggle("active", b.getAttribute("data-theme") === cfg.themeId);
+        });
+      }
+
+      function applySavedTheme() {
+        if (cfg.themeId === "custom" && cfg.customTheme) applyTheme(cfg.customTheme);
+        else applyTheme(THEME_PRESETS[cfg.themeId] || THEME_PRESETS.obsidian);
+      }
+
+      document.querySelectorAll(".theme-opt").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          cfg.themeId = btn.getAttribute("data-theme");
+          saveConfig();
+          applySavedTheme();
+        });
+      });
+
+      const themeFileInput = document.getElementById("theme-file-input");
+      document.getElementById("btn-import-theme").addEventListener("click", () => themeFileInput.click());
+      themeFileInput.addEventListener("change", (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(String(reader.result));
+            if (!parsed.vars) throw new Error("Theme JSON must contain a 'vars' object.");
+            cfg.themeId = "custom";
+            cfg.customTheme = parsed;
+            saveConfig();
+            applyTheme(parsed);
+            toast(`Applied theme: ${parsed.name || file.name}`);
+          } catch (err) {
+            toast("Invalid theme file: " + err.message);
+          }
+        };
+        reader.readAsText(file);
+        themeFileInput.value = "";
+      });
+
+      document.getElementById("btn-export-theme").addEventListener("click", () => {
+        const tpl = {
+          name: "My Custom ChatApex Theme",
+          author: "Zenit",
+          version: "1.0",
+          vars: Object.assign({}, (THEME_PRESETS[cfg.themeId] || THEME_PRESETS.obsidian).vars)
+        };
+        const jsonStr = JSON.stringify(tpl, null, 2);
+        if (isAndroid) {
+          const msg = window.ApexNative.manageFile("create_file", "chatapex-theme-template.apextheme.json", "", jsonStr);
+          toast(msg);
+        } else {
+          const blob = new Blob([jsonStr], { type: "application/json" });
+          const a = document.createElement("a");
+          a.href = URL.createObjectURL(blob);
+          a.download = "chatapex-theme-template.apextheme.json";
+          a.click();
+        }
+      });
+
+      document.getElementById("btn-load-theme-url").addEventListener("click", async () => {
+        const url = document.getElementById("cfg-theme-url").value.trim();
+        if (!url) return;
+        try {
+          const res = await fetch(url);
+          const parsed = await res.json();
+          if (!parsed.vars) throw new Error("Missing 'vars' object in JSON");
+          cfg.themeId = "custom";
+          cfg.customTheme = parsed;
+          saveConfig();
+          applyTheme(parsed);
+          toast(`Loaded theme: ${parsed.name || "Custom URL"}`);
+        } catch (err) {
+          toast("Theme URL error: " + err.message);
+        }
+      });
+
+      // =========================================================================
+      // Multi-File & Reference Image Attachment System
+      // =========================================================================
+      el.btnAttach.addEventListener("click", () => el.filePicker.click());
+      el.filePicker.addEventListener("change", async (e) => {
+        const files = Array.from(e.target.files || []);
+        for (const f of files) {
+          if (f.type.startsWith("image/")) {
+            const dataUrl = await readAsDataUrl(f);
+            pendingAttachments.push({
+              name: f.name,
+              kind: "image",
+              mimeType: f.type,
+              base64: dataUrl.split(",")[1] || "",
+              dataUrl
+            });
+          } else {
+            const textContent = await readAsText(f);
+            pendingAttachments.push({
+              name: f.name,
+              kind: "text",
+              mimeType: f.type || "text/plain",
+              textContent: textContent.slice(0, 45000)
+            });
+          }
+        }
+        el.filePicker.value = "";
+        renderAttachBar();
+      });
+
+      function readAsDataUrl(file) {
+        return new Promise((res, rej) => {
+          const r = new FileReader();
+          r.onload = () => res(String(r.result));
+          r.onerror = rej;
+          r.readAsDataURL(file);
+        });
+      }
+
+      function readAsText(file) {
+        return new Promise((res, rej) => {
+          const r = new FileReader();
+          r.onload = () => res(String(r.result));
+          r.onerror = rej;
+          r.readAsText(file);
+        });
+      }
+
+      function renderAttachBar() {
+        el.attachBar.innerHTML = "";
+        el.attachBar.classList.toggle("show", pendingAttachments.length > 0);
+        pendingAttachments.forEach((att, idx) => {
+          const chip = document.createElement("div");
+          chip.className = "att-chip";
+          if (att.kind === "image") {
+            chip.innerHTML = `<img src="${att.dataUrl}" alt="" /><span>${escapeHtml(att.name)}</span>`;
+          } else {
+            chip.innerHTML = `<span>📄 ${escapeHtml(att.name)}</span>`;
+          }
+          const rm = document.createElement("button");
+          rm.className = "att-rm";
+          rm.textContent = "✕";
+          rm.addEventListener("click", () => {
+            pendingAttachments.splice(idx, 1);
+            renderAttachBar();
+          });
+          chip.appendChild(rm);
+          el.attachBar.appendChild(chip);
+        });
+      }
+
+      // =========================================================================
+      // Live Screen Share (Like Gemini Live)
+      // =========================================================================
+      function toggleScreenShare() {
+        if (!isAndroid) {
+          toast("Live Screen Share runs inside the installed Android APK.");
+          return;
+        }
+        if (screenShareActive) {
+          window.ApexNative.stopScreenShare();
+        } else {
+          window.ApexNative.startScreenShare();
+        }
+      }
+
+      el.btnScreenToggle.addEventListener("click", toggleScreenShare);
+      el.btnLiveScreen.addEventListener("click", toggleScreenShare);
+      el.btnStopScreen.addEventListener("click", () => isAndroid && window.ApexNative.stopScreenShare());
+
+      window.onNativeScreenShareState = function (active, engine) {
+        screenShareActive = !!active;
+        el.btnScreenToggle.classList.toggle("active", screenShareActive);
+        el.btnLiveScreen.classList.toggle("active", screenShareActive);
+        el.screenBanner.classList.toggle("show", screenShareActive);
+        if (!screenShareActive) latestScreenBase64 = "";
+        else toast(`Live Screen Share ON (${engine})`);
+      };
+
+      window.onNativeScreenFrame = function (b64) {
+        if (b64) {
+          latestScreenBase64 = b64;
+          el.screenThumb.src = "data:image/jpeg;base64," + b64;
+        }
+        if (screenFrameResolver) {
+          const r = screenFrameResolver;
+          screenFrameResolver = null;
+          r(b64 || latestScreenBase64 || "");
+        }
+      };
+
+      window.onNativeTriggerScreenShare = function () {
+        switchMode("live");
+        setTimeout(() => { if (!screenShareActive) toggleScreenShare(); }, 350);
+      };
+
+      function grabFreshScreenFrame() {
+        if (!screenShareActive || !isAndroid) return Promise.resolve("");
+        return new Promise((resolve) => {
+          screenFrameResolver = resolve;
+          window.ApexNative.captureScreenFrame();
+          setTimeout(() => {
+            if (screenFrameResolver) {
+              const r = screenFrameResolver;
+              screenFrameResolver = null;
+              r(latestScreenBase64 || "");
+            }
+          }, 1200);
+        });
+      }
+
+      // =========================================================================
+      // Gmail + YouTube Studio Connect & Scheduled Video Upload
+      // =========================================================================
+      function updateYtUi() {
+        const pill = document.getElementById("yt-conn-pill");
+        const info = document.getElementById("yt-channel-info");
+        if (cfg.ytAccessToken && cfg.ytChannelTitle) {
+          pill.textContent = "Connected ✓";
+          pill.classList.add("ok");
+          info.innerHTML = `Connected as <strong>${escapeHtml(cfg.ytChannelTitle)}</strong> (${escapeHtml(cfg.ytUserEmail || "Google Account")}). Ready to upload &amp; schedule videos.`;
+        } else {
+          pill.textContent = "Not Connected";
+          pill.classList.remove("ok");
+        }
+      }
+
+      async function verifyYouTubeToken(token) {
+        try {
+          const [uRes, cRes] = await Promise.all([
+            fetch("https://www.googleapis.com/oauth2/v3/userinfo", { headers: { Authorization: "Bearer " + token } }),
+            fetch("https://www.googleapis.com/youtube/v3/channels?part=snippet,statistics&mine=true", { headers: { Authorization: "Bearer " + token } })
+          ]);
+          const uData = await uRes.json();
+          const cData = await cRes.json();
+          const ch = cData?.items?.[0];
+          if (!ch) throw new Error(cData?.error?.message || "No YouTube channel found on this account.");
+          cfg.ytAccessToken = token;
+          cfg.ytUserEmail = uData?.email || "";
+          cfg.ytChannelTitle = ch.snippet?.title || "YouTube Channel";
+          saveConfig();
+          updateYtUi();
+          toast("Connected YouTube: " + cfg.ytChannelTitle);
+        } catch (err) {
+          toast("YouTube connect failed: " + err.message);
+        }
+      }
+
+      window.onNativeOAuthCallback = function (params) {
+        if (params && params.access_token) {
+          document.getElementById("yt-access-token").value = params.access_token;
+          verifyYouTubeToken(params.access_token);
+        } else if (params && params.error) {
+          toast("Google Sign-In cancelled: " + params.error);
+        }
+      };
+
+      document.getElementById("btn-yt-oauth").addEventListener("click", () => {
+        cfg.ytClientId = document.getElementById("yt-client-id").value.trim();
+        saveConfig();
+        if (isAndroid) window.ApexNative.startGoogleOAuth(cfg.ytClientId);
+        else toast("Google OAuth redirect runs inside the Android APK.");
+      });
+
+      document.getElementById("btn-yt-verify").addEventListener("click", () => {
+        const tk = document.getElementById("yt-access-token").value.trim();
+        if (tk) verifyYouTubeToken(tk);
+      });
+
+      document.getElementById("btn-yt-pick-video").addEventListener("click", () => {
+        if (isAndroid) window.ApexNative.pickVideoForYouTube();
+        else toast("Video picker runs inside the Android APK.");
+      });
+
+      window.onNativeVideoPicked = function (info) {
+        if (info && info.uri) {
+          selectedYtVideoSource = info.uri;
+          document.getElementById("yt-video-label").textContent = "🎬 " + (info.name || "Selected Video");
+        }
+      };
+
+      document.getElementById("btn-yt-upload").addEventListener("click", () => {
+        if (!cfg.ytAccessToken) return toast("Please connect your Gmail / YouTube account first.");
+        if (!selectedYtVideoSource) return toast("Please pick a video file or generate one with Omni 1.2 Flash.");
+        if (!isAndroid) return toast("Resumable YouTube upload runs inside the Android APK.");
+
+        const title = document.getElementById("yt-title").value.trim() || "ChatApex OS Video";
+        const desc = document.getElementById("yt-desc").value.trim();
+        const tags = document.getElementById("yt-tags").value.trim();
+        const privacy = document.getElementById("yt-privacy").value;
+        const schedLocal = document.getElementById("yt-schedule").value;
+        const publishAtIso = schedLocal ? new Date(schedLocal).toISOString() : "";
+
+        window.ApexNative.uploadVideoToYouTube(
+          cfg.ytAccessToken,
+          selectedYtVideoSource,
+          title,
+          desc,
+          tags,
+          privacy,
+          publishAtIso
+        );
+      });
+
+      window.onNativeYouTubeUploadProgress = function (pct, msg) {
+        document.getElementById("yt-progress-fill").style.width = pct + "%";
+        document.getElementById("yt-progress-text").textContent = msg;
+      };
+
+      window.onNativeYouTubeUploadDone = function (ok, idOrErr, publishAt) {
+        if (ok) {
+          const msg = publishAt
+            ? `Scheduled! Video ID: ${idOrErr} (Publishes: ${publishAt})`
+            : `Uploaded! https://youtu.be/${idOrErr}`;
+          document.getElementById("yt-progress-text").textContent = "✅ " + msg;
+          toast("YouTube upload complete!");
+        } else {
+          document.getElementById("yt-progress-text").textContent = "❌ " + idOrErr;
+          toast("Upload error: " + idOrErr);
+        }
+      };
+
+      // =========================================================================
+      // System Prompt & Creator Identity (Latest Models + All-in-One Tools)
+      // =========================================================================
+      const CREATOR_INFO_EN =
+        "I am **ChatApex OS**, created by **Zainit** (**Zenit / @itszenit0**), an independent digital creator and entrepreneur from India.\n\n" +
+        "**Zainit's Projects:**\n" +
+        "• **ICONIC** (`iconiccreate.netlify.app`) — Web design agency for local Indian businesses & Free Fire tournaments.\n" +
+        "• **ZENIT ULTIMATE SENSI** (`zenitultimatesensi.netlify.app`) — Device-specific Free Fire sensitivity platform.\n" +
+        "• **AVS THEORY** & **Xone Studio 7** — Documentaries, horror stories, and music channels.\n" +
+        "• **DRX** & **Guild KING** — E-commerce storefront and competitive Free Fire guild.";
+
+      const CREATOR_INFO_HI =
+        "Main **ChatApex OS** hoon — mujhe **Zainit** (**Zenit / @itszenit0**) ne banaya hai, jo India ke ek independent digital creator aur entrepreneur hain.\n\n" +
+        "**Zainit ke Projects:**\n" +
+        "• **ICONIC** (`iconiccreate.netlify.app`) — Local Indian businesses aur Free Fire tournaments ke liye web design agency.\n" +
+        "• **ZENIT ULTIMATE SENSI** (`zenitultimatesensi.netlify.app`) — Device-specific Free Fire sensitivity platform.\n" +
+        "• **AVS THEORY** aur **Xone Studio 7** — Documentaries, horror stories aur music channels.\n" +
+        "• **DRX** aur **Guild KING** — E-commerce storefront aur competitive Free Fire guild.";
+
+      function buildSystemPrompt() {
+        const studioNote = cfg.studioEnabled
+          ? "\nCODING, FILE EDITING & SCRIPT STUDIO: If the user attaches a file and asks for changes, inspect it thoroughly and output the complete updated file inside a fenced code block labeled with the filename like ```html:index.html or ```python:script.py so the user can 1-tap Save it. For YouTube/Reel scripts, use [HOOK], [SCENE], [VISUAL], [VOICEOVER] tags inside ```script ... ```."
+          : "";
+
+        return `You are ChatApex OS — a clean, flagship, bilingual (Hindi, Hinglish, English) Android AI OS.
+LANGUAGE RULE: Match the user's exact language (Hindi, Hinglish, or English). Be concise, crisp, and helpful.
+
+CREATOR IDENTITY (HARDCODED):
+If asked who created you or about your creator, proudly share:
+- Zainit (Zenit / @itszenit0), independent digital creator and entrepreneur from India.
+- ICONIC (iconiccreate.netlify.app), ZENIT ULTIMATE SENSI (zenitultimatesensi.netlify.app), AVS THEORY, Xone Studio 7, DRX, Guild KING.
+${studioNote}
+
+STRUCTURED JSON RESPONSE FORMAT (ALWAYS return a single valid JSON object):
+{
+  "reply": "Your markdown answer (code/edited file/script blocks allowed)",
+  "spoken": "Short plain-text summary for voice",
+  "actions": [ { "tool": "tool_name", "args": { ... } } ]
+}
+
+CREATIVE STUDIO TOOLS (All powered by the user's single Google AI Studio API key):
+- "generate_image": {"prompt": "detailed English prompt", "aspect_ratio": "1:1|16:9|9:16", "use_pro": false}
+- "generate_thumbnail": {"prompt": "ultra-high-CTR viral YouTube thumbnail prompt with crisp bold readable text, dramatic studio lighting, depth of field, and clear focal subject", "aspect_ratio": "16:9"}
+- "generate_video": {"prompt": "cinematic video prompt with audio cues", "duration": "8s"}
+- "generate_music": {"prompt": "detailed genre, BPM, mood, instruments, vocal/instrumental prompt", "clip_only": false}
+- "generate_voiceover": {"text": "exact script to speak", "voice": "Alro", "style": "dramatic cinematic"}
+- "open_google_flow": {"prompt": "prompt for Google Flow"}
+
+DEVICE AUTOMATION TOOLS:
+- "whatsapp_message": {"target": "name/phone", "message": "text"}
+- "play_youtube": {"query": "query"}
+- "install_app": {"app_name": "name"}
+- "make_call": {"target": "name/phone"}
+- "send_sms": {"target": "name/phone", "message": "text"}
+- "save_contact": {"name": "name", "phone": "phone"}
+- "block_number": {"target": "name/phone"}
+- "scroll_reel": {"platform": "instagram|youtube|", "continuous": true/false, "interval_sec": 12}
+- "stop_reel_scroll": {}
+- "web_search": {"query": "query"}
+- "open_url": {"url": "https://..."}
+- "command_ai_app": {"app_name": "gemini|chatgpt", "prompt": "prompt"}
+- "open_app": {"app_name": "app"}
+- "tap_screen": {"x": 500, "y": 900}
+- "swipe_screen": {"x1": 500, "y1": 1500, "x2": 500, "y2": 400, "duration_ms": 300}
+- "type_text": {"text": "text"}
+- "global_action": {"action": "HOME|BACK|RECENTS|NOTIFICATIONS|QUICK_SETTINGS|LOCK_SCREEN|TAKE_SCREENSHOT"}
+- "manage_file": {"action": "create_folder|create_file|move|delete", "path": "path", "target_path": "", "content": ""}
+- "download_file": {"url": "https://...", "filename": "name"}
+- "custom_webhook": {"payload": {}}`;
+      }
+
+      // =========================================================================
+      // Core Chat + Multimodal Vision + File Editor Pipeline
+      // =========================================================================
+      async function handleUserMessage(text, spokenMode) {
+        const attachments = pendingAttachments.slice();
+        if ((!text && attachments.length === 0) || isBusy) return;
+        isBusy = true;
+        pendingAttachments = [];
+        renderAttachBar();
+
+        if (isAndroid) window.ApexNative.stopListening();
+
+        appendUserMessage(text, attachments);
+        const typingNode = appendTypingIndicator();
+        if (currentMode === "live") el.liveStateLabel.textContent = "Thinking...";
+
+        try {
+          if (isCreatorQuestion(text) && !cfg.apiKey) {
+            const reply = isHindiText(text) ? CREATOR_INFO_HI : CREATOR_INFO_EN;
+            typingNode.remove();
+            appendAiMessage(reply);
+            if (spokenMode) await speakText(stripMarkdown(reply));
+            isBusy = false;
+            return;
+          }
+
+          if (!cfg.apiKey) {
+            typingNode.remove();
+            appendAiMessage(
+              isHindiText(text)
+                ? "⚙ Upar **⚙** icon par tap karke apna **Google AI Studio API Key** daalein — ek hi key se Chat, Thumbnail, Video, Music, Voiceover, Screen Share aur Automation sab chalega."
+                : "⚙ Tap **⚙** above and add your **Google AI Studio API Key** to power Gemini 4, Nano Banana Pro Thumbnails, Omni 1.2 Flash Videos, Lyria 3.5 Music, and Gemini 3.8 Voiceovers."
+            );
+            isBusy = false;
+            return;
+          }
+
+          // Grab live screen frame if Screen Share is active
+          const liveScreenB64 = await grabFreshScreenFrame();
+
+          // Build multimodal user parts (text + attached files + attached ref images + live screen)
+          const userParts = [];
+          let combinedPrompt = text || "Analyze the attached files/images.";
+          const textFiles = attachments.filter((a) => a.kind === "text");
+          for (const tf of textFiles) {
+            combinedPrompt += `\n\n--- ATTACHED FILE: ${tf.name} ---\n${tf.textContent}\n--- END FILE ---`;
+          }
+          if (liveScreenB64) {
+            combinedPrompt += "\n[NOTE: The user is currently sharing their live Android phone screen in the attached image.]";
+          }
+          userParts.push({ text: combinedPrompt });
+
+          const refImages = attachments.filter((a) => a.kind === "image");
+          for (const im of refImages) {
+            userParts.push({ inlineData: { mimeType: im.mimeType, data: im.base64 } });
+          }
+          if (liveScreenB64) {
+            userParts.push({ inlineData: { mimeType: "image/jpeg", data: liveScreenB64 } });
+          }
+
+          chatHistory.push({ role: "user", parts: userParts });
+          if (chatHistory.length > 14) chatHistory = chatHistory.slice(-14);
+
+          const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cfg.model)}:generateContent?key=${encodeURIComponent(cfg.apiKey)}`;
+          const res = await fetch(endpoint, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              systemInstruction: { parts: [{ text: buildSystemPrompt() }] },
+              contents: chatHistory,
+              generationConfig: {
+                temperature: 0.7,
+                responseMimeType: "application/json"
+              }
+            })
+          });
+
+          const data = await res.json();
+          if (!res.ok) throw new Error(data?.error?.message || `API Error (${res.status})`);
+
+          const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
+          const parsed = safeParseModelJson(rawText);
+          chatHistory.push({ role: "model", parts: [{ text: parsed.reply || rawText }] });
+
+          const badges = [];
+          const mediaItems = [];
+          if (Array.isArray(parsed.actions)) {
+            for (const act of parsed.actions) {
+              const out = await executeToolAction(act, refImages);
+              if (out.badge) badges.push(out.badge);
+              if (out.media) mediaItems.push(out.media);
+            }
+          }
+
+          typingNode.remove();
+          appendAiMessage(parsed.reply || "Done.", badges, mediaItems);
+
+          if (currentMode === "live") {
+            el.liveAiText.textContent = parsed.spoken || stripMarkdown(parsed.reply || "Done.");
+          }
+          if (spokenMode || (cfg.ttsEnabled && currentMode === "live")) {
+            await speakText(parsed.spoken || stripMarkdown(parsed.reply || ""));
+          }
+        } catch (err) {
+          typingNode.remove();
+          const msg = `⚠️ ${err.message || "Request failed"}`;
+          appendAiMessage(msg);
+          if (currentMode === "live") el.liveAiText.textContent = msg;
+        } finally {
+          isBusy = false;
+          if (currentMode === "live" && !isSpeakingAudio) scheduleLiveResumeIfNeeded();
+        }
+      }
+
+      // =========================================================================
+      // Unified Creative & Device Action Executor (1 API Key for Everything!)
+      // =========================================================================
+      async function executeToolAction(act, refImages = []) {
+        if (!act || !act.tool) return {};
+        const tool = act.tool;
+        const a = act.args || {};
+
+        try {
+          switch (tool) {
+            case "generate_image":
+              return await runImageStudio(a.prompt || "", a.aspect_ratio || "1:1", !!a.use_pro, refImages, "Image");
+
+            case "generate_thumbnail":
+              return await runImageStudio(
+                `High-CTR viral YouTube thumbnail, ultra crisp typography, dramatic studio lighting, sharp subject separation, 4K quality: ${a.prompt || ""}`,
+                a.aspect_ratio || "16:9",
+                true,
+                refImages,
+                "Thumbnail"
+              );
+
+            case "generate_video":
+              return await runOmniVideoStudio(a.prompt || "", a.duration || "8s", refImages);
+
+            case "generate_music":
+              return await runLyriaMusicStudio(a.prompt || "", !!a.clip_only);
+
+            case "generate_voiceover":
+              return await runVoiceoverStudio(a.text || "", a.voice || cfg.ttsCustomVoice || "Alro", a.style || "");
+
+            case "open_google_flow":
+              return { badge: isAndroid ? window.ApexNative.openGoogleFlow(a.prompt || "") : "Opened Google Flow" };
+
+            case "whatsapp_message":
+              return { badge: cfg.autoComms && isAndroid ? window.ApexNative.whatsappMessage(a.target || "", a.message || "") : "WhatsApp queued" };
+            case "play_youtube":
+              return { badge: cfg.autoMedia && isAndroid ? window.ApexNative.playYoutube(a.query || "") : `YouTube: ${a.query}` };
+            case "install_app":
+              return { badge: cfg.autoMedia && isAndroid ? window.ApexNative.installApp(a.app_name || "") : `Install: ${a.app_name}` };
+            case "make_call":
+              return { badge: cfg.autoComms && isAndroid ? window.ApexNative.makeCall(a.target || "") : `Call: ${a.target}` };
+            case "send_sms":
+              return { badge: cfg.autoComms && isAndroid ? window.ApexNative.sendSms(a.target || "", a.message || "") : `SMS: ${a.target}` };
+            case "save_contact":
+              return { badge: cfg.autoComms && isAndroid ? window.ApexNative.saveContact(a.name || "", a.phone || "") : `Contact: ${a.name}` };
+            case "block_number":
+              return { badge: cfg.autoComms && isAndroid ? window.ApexNative.blockNumber(a.target || "") : `Block: ${a.target}` };
+            case "scroll_reel":
+              return { badge: cfg.autoMedia && isAndroid ? window.ApexNative.scrollReel(a.platform || "", !!a.continuous, Number(a.interval_sec || 12)) : "Reel scroll" };
+            case "stop_reel_scroll":
+              return { badge: isAndroid ? window.ApexNative.stopReelScroll() : "Stopped scroll" };
+            case "web_search":
+              return { badge: isAndroid ? window.ApexNative.webSearch(a.query || "") : `Search: ${a.query}` };
+            case "open_url":
+              return { badge: isAndroid ? window.ApexNative.openUrl(a.url || "") : `Open: ${a.url}` };
+            case "command_ai_app":
+              return { badge: cfg.autoOs && isAndroid ? window.ApexNative.commandAiApp(a.app_name || "gemini", a.prompt || "") : `Cross-AI: ${a.app_name}` };
+            case "open_app":
+              return { badge: cfg.autoOs && isAndroid ? window.ApexNative.openApp(a.app_name || "") : `App: ${a.app_name}` };
+            case "tap_screen":
+              return { badge: cfg.autoOs && isAndroid ? window.ApexNative.tapScreen(Number(a.x || 0), Number(a.y || 0)) : "Tap" };
+            case "swipe_screen":
+              return { badge: cfg.autoOs && isAndroid ? window.ApexNative.swipeScreen(Number(a.x1 || 500), Number(a.y1 || 1400), Number(a.x2 || 500), Number(a.y2 || 400), Number(a.duration_ms || 300)) : "Swipe" };
+            case "type_text":
+              return { badge: cfg.autoOs && isAndroid ? window.ApexNative.typeText(a.text || "") : "Type" };
+            case "global_action":
+              return { badge: cfg.autoOs && isAndroid ? window.ApexNative.globalAction(a.action || "HOME") : `Global: ${a.action}` };
+            case "manage_file":
+              return { badge: cfg.autoOs && isAndroid ? window.ApexNative.manageFile(a.action || "", a.path || "", a.target_path || "", a.content || "") : "File updated" };
+            case "download_file":
+              return { badge: cfg.autoOs && isAndroid ? window.ApexNative.downloadFile(a.url || "", a.filename || "") : "Download" };
+            case "custom_webhook":
+              if (!cfg.webhookUrl) return { badge: "Webhook URL not set" };
+              const wh = await fetch(cfg.webhookUrl, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(a.payload || a) });
+              return { badge: `Webhook HTTP ${wh.status}` };
+            default:
+              return {};
+          }
+        } catch (err) {
+          return { badge: `${tool} error: ${err.message}` };
+        }
+      }
+
+      // 1. Nano Banana 2.1 / Nano Banana Pro Image & Thumbnail Studio (with Reference Images!)
+      async function runImageStudio(prompt, aspectRatio, preferPro, refImages, label) {
+        const model = preferPro ? "gemini-3-pro-image" : (cfg.imageModel || "gemini-nano-banana-2.1");
+        const parts = [{ text: `${prompt}\nAspect ratio: ${aspectRatio}` }];
+        for (const r of refImages) {
+          parts.push({ inlineData: { mimeType: r.mimeType, data: r.base64 } });
+        }
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(cfg.apiKey)}`;
+        const res = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{ parts }],
+            generationConfig: { responseModalities: ["TEXT", "IMAGE"] }
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data?.error?.message || `Image API (${res.status})`);
+        const outParts = data?.candidates?.[0]?.content?.parts || [];
+        const imgPart = outParts.find((p) => p.inlineData && p.inlineData.data);
+        if (!imgPart) throw new Error("No image returned from " + model);
+        const mime = imgPart.inlineData.mimeType || "image/png";
+        const dataUrl = `data:${mime};base64,${imgPart.inlineData.data}`;
+        return {
+          badge: `${label} (${model})`,
+          media: { kind: "image", dataUrl, mimeType: mime, caption: prompt, ext: "png" }
+        };
+      }
+
+      // 2. Gemini Omni 1.2 Flash Video Studio (via /v1beta/interactions)
+      async function runOmniVideoStudio(prompt, duration, refImages) {
+        const model = cfg.videoModel || "gemini-omni-1.2-flash";
+        const inputVal = refImages.length > 0
+          ? [
+              {
+                type: "user_input",
+                content: [
+                  { type: "text", text: prompt },
+                  ...refImages.map((r) => ({ type: "image", mime_type: r.mimeType, data: r.base64 }))
+                ]
+              }
+            ]
+          : prompt;
+
+        const res = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-goog-api-key": cfg.apiKey },
+          body: JSON.stringify({
+            model,
+            input: inputVal,
+            response_format: { type: "video", duration: duration || "8s" }
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data?.error?.message || `Omni Video API (${res.status})`);
+
+        const vidBlock = extractInteractionMedia(data, "video");
+        if (!vidBlock || !vidBlock.data) throw new Error("No video data returned from " + model);
+        const mime = vidBlock.mime_type || "video/mp4";
+        const dataUrl = `data:${mime};base64,${vidBlock.data}`;
+        return {
+          badge: `Video (${model})`,
+          media: { kind: "video", dataUrl, mimeType: mime, caption: prompt, ext: "mp4" }
+        };
+      }
+
+      // 3. Lyria 3.5 / Lyria 3 Clip Music Studio (via /v1beta/interactions)
+      async function runLyriaMusicStudio(prompt, clipOnly) {
+        const model = clipOnly ? "lyria-3-clip-preview" : (cfg.musicModel || "lyria-3.5");
+        const res = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-goog-api-key": cfg.apiKey },
+          body: JSON.stringify({ model, input: prompt })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data?.error?.message || `Lyria Music API (${res.status})`);
+
+        const audioBlock = extractInteractionMedia(data, "audio");
+        if (!audioBlock || !audioBlock.data) throw new Error("No audio returned from " + model);
+        const mime = audioBlock.mime_type || "audio/mp3";
+        const dataUrl = `data:${mime};base64,${audioBlock.data}`;
+        return {
+          badge: `Music (${model})`,
+          media: { kind: "audio", dataUrl, mimeType: mime, caption: prompt, ext: "mp3" }
+        };
+      }
+
+      // 4. Gemini 3.8 Flash TTS Voiceover Studio (playable + downloadable WAV)
+      async function runVoiceoverStudio(text, voiceName, style) {
+        const wavRes = await fetchGeminiTtsBase64(text, voiceName, style);
+        if (!wavRes) throw new Error("Voiceover generation failed");
+        return {
+          badge: `Voiceover (${cfg.ttsModel} • ${wavRes.voiceUsed})`,
+          media: { kind: "audio", dataUrl: wavRes.dataUrl, mimeType: "audio/wav", caption: text, ext: "wav" }
+        };
+      }
+
+      function extractInteractionMedia(data, targetType) {
+        if (targetType === "video" && data?.output_video?.data) return data.output_video;
+        if (targetType === "audio" && data?.output_audio?.data) return data.output_audio;
+        const steps = data?.steps || data?.outputs || [];
+        for (let i = steps.length - 1; i >= 0; i--) {
+          const content = steps[i]?.content || [steps[i]];
+          for (const c of content) {
+            if (c && c.data && (!c.type || c.type === targetType || (c.mime_type && c.mime_type.startsWith(targetType)))) {
+              return c;
+            }
+          }
+        }
+        return null;
+      }
+
+      // =========================================================================
+      // Voiceover / TTS Playback (Gemini 3.8 Flash TTS + Offline Android Fallback)
+      // =========================================================================
+      async function fetchGeminiTtsBase64(text, voiceName, style) {
+        const model = cfg.ttsModel || "gemini-3.8-flash-tts";
+        const voicesToTry = voiceName.toLowerCase() === "alro" ? ["Alro", "Orus"] : [voiceName, "Orus"];
+
+        for (const v of voicesToTry) {
+          try {
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(cfg.apiKey)}`;
+            const promptText = style ? `[${style}] ${text}` : text;
+            const res = await fetch(url, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                contents: [{ parts: [{ text: promptText }] }],
+                generationConfig: {
+                  responseModalities: ["AUDIO"],
+                  speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: v } } }
+                }
+              })
+            });
+            if (!res.ok) continue;
+            const data = await res.json();
+            const inline = data?.candidates?.[0]?.content?.parts?.[0]?.inlineData;
+            if (!inline || !inline.data) continue;
+
+            const wavBlob = pcmBase64ToWavBlob(inline.data, inline.mimeType || "audio/L16;rate=24000");
+            const dataUrl = await blobToDataUrl(wavBlob);
+            return { dataUrl, blob: wavBlob, voiceUsed: v };
+          } catch (e) {}
+        }
+        return null;
+      }
+
+      async function speakText(text) {
+        if (!text || !text.trim()) { scheduleLiveResumeIfNeeded(); return; }
+        const cleanText = text.slice(0, 600);
+
+        if (cfg.ttsEnabled && cfg.apiKey) {
+          const voice = (cfg.ttsCustomVoice || cfg.ttsPreset || "Alro").trim();
+          const ttsRes = await fetchGeminiTtsBase64(cleanText, voice, "");
+          if (ttsRes && ttsRes.blob) {
+            const url = URL.createObjectURL(ttsRes.blob);
+            return await new Promise((resolve) => {
+              if (isAndroid) window.ApexNative.stopListening();
+              currentAudio = new Audio(url);
+              isSpeakingAudio = true;
+              el.orbStage.classList.add("speaking");
+              if (currentMode === "live") el.liveStateLabel.textContent = `Speaking (${ttsRes.voiceUsed})...`;
+              const finish = () => {
+                isSpeakingAudio = false;
+                el.orbStage.classList.remove("speaking");
+                URL.revokeObjectURL(url);
+                currentAudio = null;
+                scheduleLiveResumeIfNeeded();
+                resolve();
+              };
+              currentAudio.onended = finish;
+              currentAudio.onerror = finish;
+              currentAudio.play().catch(finish);
+            });
+          }
+        }
+
+        if (cfg.ttsOfflineFallback && isAndroid) {
+          window.ApexNative.speakOffline(cleanText, cfg.speechLang || "en-IN");
+        } else {
+          scheduleLiveResumeIfNeeded();
+        }
+      }
+
+      function blobToDataUrl(blob) {
+        return new Promise((res) => {
+          const r = new FileReader();
+          r.onload = () => res(String(r.result));
+          r.readAsDataURL(blob);
+        });
+      }
+
+      function pcmBase64ToWavBlob(b64, mimeType) {
+        const bin = atob(b64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        if (mimeType && (mimeType.includes("wav") || mimeType.includes("mp3") || mimeType.includes("ogg"))) {
+          return new Blob([bytes], { type: mimeType });
+        }
+        const rateMatch = /rate=(\d+)/.exec(mimeType || "");
+        const sampleRate = rateMatch ? parseInt(rateMatch[1], 10) : 24000;
+        const buf = new ArrayBuffer(44 + bytes.length);
+        const view = new DataView(buf);
+        const wr = (o, s) => { for (let i = 0; i < s.length; i++) view.setUint8(o + i, s.charCodeAt(i)); };
+        wr(0, "RIFF"); view.setUint32(4, 36 + bytes.length, true); wr(8, "WAVE");
+        wr(12, "fmt "); view.setUint32(16, 16, true); view.setUint16(20, 1, true);
+        view.setUint16(22, 1, true); view.setUint32(24, sampleRate, true);
+        view.setUint32(28, sampleRate * 2, true); view.setUint16(32, 2, true);
+        view.setUint16(34, 16, true); wr(36, "data"); view.setUint32(40, bytes.length, true);
+        new Uint8Array(buf, 44).set(bytes);
+        return new Blob([buf], { type: "audio/wav" });
+      }
+
+      // =========================================================================
+      // Rich Chat Rendering (Code + Save Edited File + Preview + Media + YT Send)
+      // =========================================================================
+      function appendUserMessage(text, attachments = []) {
+        const row = document.createElement("div");
+        row.className = "msg-row user";
+        const bubble = document.createElement("div");
+        bubble.className = "bubble";
+
+        if (attachments.length > 0) {
+          const attWrap = document.createElement("div");
+          attWrap.className = "user-att-preview";
+          attachments.forEach((a) => {
+            if (a.kind === "image") {
+              const im = document.createElement("img");
+              im.src = a.dataUrl;
+              attWrap.appendChild(im);
+            } else {
+              const pill = document.createElement("span");
+              pill.className = "file-pill-inline";
+              pill.textContent = "📄 " + a.name;
+              attWrap.appendChild(pill);
+            }
+          });
+          bubble.appendChild(attWrap);
+        }
+        if (text) {
+          const p = document.createElement("div");
+          p.textContent = text;
+          bubble.appendChild(p);
+        }
+        row.appendChild(bubble);
+        el.chatMessages.appendChild(row);
+        el.chatMessages.scrollTop = el.chatMessages.scrollHeight;
+      }
+
+      function appendTypingIndicator() {
+        const row = document.createElement("div");
+        row.className = "msg-row ai";
+        row.innerHTML = `<img src="apex_logo_circle.png" class="ai-avatar" alt="AI" /><div class="bubble"><div class="typing-dots"><span></span><span></span><span></span></div></div>`;
+        el.chatMessages.appendChild(row);
+        el.chatMessages.scrollTop = el.chatMessages.scrollHeight;
+        return row;
+      }
+
+      function appendAiMessage(markdown, badges = [], mediaItems = []) {
+        const row = document.createElement("div");
+        row.className = "msg-row ai";
+        const av = document.createElement("img");
+        av.src = "apex_logo_circle.png";
+        av.className = "ai-avatar";
+        av.alt = "ChatApex";
+
+        const bubble = document.createElement("div");
+        bubble.className = "bubble";
+        bubble.appendChild(renderRichContent(markdown || ""));
+
+        for (const m of mediaItems) {
+          bubble.appendChild(buildMediaCard(m));
+        }
+        for (const b of badges) {
+          const badge = document.createElement("div");
+          badge.className = "action-badge";
+          badge.textContent = "✦ " + b;
+          bubble.appendChild(badge);
+        }
+
+        row.appendChild(av);
+        row.appendChild(bubble);
+        el.chatMessages.appendChild(row);
+        el.chatMessages.scrollTop = el.chatMessages.scrollHeight;
+      }
+
+      function buildMediaCard(m) {
+        const card = document.createElement("div");
+        card.className = "media-card";
+
+        if (m.kind === "image") {
+          const im = document.createElement("img");
+          im.src = m.dataUrl;
+          card.appendChild(im);
+        } else if (m.kind === "video") {
+          const v = document.createElement("video");
+          v.src = m.dataUrl;
+          v.controls = true;
+          v.playsInline = true;
+          card.appendChild(v);
+        } else if (m.kind === "audio") {
+          const au = document.createElement("audio");
+          au.src = m.dataUrl;
+          au.controls = true;
+          card.appendChild(au);
+        }
+
+        const bar = document.createElement("div");
+        bar.className = "media-bar";
+        const cap = document.createElement("span");
+        cap.className = "media-caption";
+        cap.textContent = m.caption || "Generated Media";
+        bar.appendChild(cap);
+
+        const saveBtn = document.createElement("button");
+        saveBtn.className = "mini-btn accent";
+        saveBtn.textContent = "⬇ Save";
+        saveBtn.addEventListener("click", () => {
+          const fname = `ChatApex_${Date.now()}.${m.ext || "bin"}`;
+          if (isAndroid) {
+            window.ApexNative.saveBase64Media(m.dataUrl, fname, m.mimeType, m.kind);
+          } else {
+            const a = document.createElement("a");
+            a.href = m.dataUrl;
+            a.download = fname;
+            a.click();
+          }
+        });
+        bar.appendChild(saveBtn);
+
+        if (m.kind === "video") {
+          const ytBtn = document.createElement("button");
+          ytBtn.className = "mini-btn";
+          ytBtn.textContent = "📺 Upload/Schedule YT";
+          ytBtn.addEventListener("click", () => {
+            selectedYtVideoSource = m.dataUrl;
+            document.getElementById("yt-video-label").textContent = "🎬 Omni Generated Video (Ready)";
+            document.getElementById("yt-title").value = (m.caption || "ChatApex Video").slice(0, 90);
+            switchMode("youtube");
+          });
+          bar.appendChild(ytBtn);
+        }
+
+        card.appendChild(bar);
+        return card;
+      }
+
+      function renderRichContent(text) {
+        const frag = document.createDocumentFragment();
+        const fenceRegex = /```([^\n`]*)\n([\s\S]*?)```/g;
+        let lastIdx = 0;
+        let match;
+
+        while ((match = fenceRegex.exec(text)) !== null) {
+          if (match.index > lastIdx) frag.appendChild(renderProse(text.slice(lastIdx, match.index)));
+          const meta = (match[1] || "code").trim();
+          const parts = meta.split(":");
+          const lang = (parts[0] || "code").toLowerCase();
+          const filename = parts[1] ? parts[1].trim() : "";
+          const body = match[2].trim();
+
+          if (lang === "script" || /\[(HOOK|SCENE|VOICEOVER|VISUAL)\]/i.test(body)) {
+            frag.appendChild(buildScriptCard(body));
+          } else {
+            frag.appendChild(buildCodeCard(lang, body, filename));
+          }
+          lastIdx = fenceRegex.lastIndex;
+        }
+        if (lastIdx < text.length) frag.appendChild(renderProse(text.slice(lastIdx)));
+        return frag;
+      }
+
+      function renderProse(str) {
+        const div = document.createElement("div");
+        div.innerHTML = escapeHtml(str)
+          .replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>")
+          .replace(/`([^`]+)`/g, "<code style='background:var(--surface2);padding:1px 5px;border-radius:4px;font-size:12.5px'>$1</code>")
+          .replace(/\n/g, "<br>");
+        return div;
+      }
+
+      function buildCodeCard(lang, code, filename) {
+        const card = document.createElement("div");
+        card.className = "code-card";
+        const head = document.createElement("div");
+        head.className = "code-header";
+        head.innerHTML = `<span>${escapeHtml(filename || lang || "code")}</span>`;
+
+        const btns = document.createElement("div");
+        btns.className = "code-btns";
+
+        const copyBtn = document.createElement("button");
+        copyBtn.className = "mini-btn";
+        copyBtn.textContent = "Copy";
+        copyBtn.addEventListener("click", () => {
+          copyText(code);
+          copyBtn.textContent = "Copied ✓";
+          setTimeout(() => (copyBtn.textContent = "Copy"), 1300);
+        });
+        btns.appendChild(copyBtn);
+
+        const saveBtn = document.createElement("button");
+        saveBtn.className = "mini-btn";
+        saveBtn.textContent = "💾 Save File";
+        saveBtn.addEventListener("click", () => {
+          const fname = filename || `chatapex_${Date.now()}.${lang === "python" ? "py" : lang === "javascript" ? "js" : (lang || "txt")}`;
+          if (isAndroid) {
+            toast(window.ApexNative.manageFile("create_file", fname, "", code));
+          } else {
+            const a = document.createElement("a");
+            a.href = URL.createObjectURL(new Blob([code], { type: "text/plain" }));
+            a.download = fname;
+            a.click();
+          }
+        });
+        btns.appendChild(saveBtn);
+
+        if (lang === "html" || lang === "htm" || code.includes("<html")) {
+          const prevBtn = document.createElement("button");
+          prevBtn.className = "mini-btn accent";
+          prevBtn.textContent = "▶ Preview";
+          prevBtn.addEventListener("click", () => {
+            el.previewFrame.srcdoc = code;
+            el.previewModal.classList.add("open");
+          });
+          btns.appendChild(prevBtn);
+        }
+
+        head.appendChild(btns);
+        const pre = document.createElement("pre");
+        pre.className = "code-pre";
+        pre.textContent = code;
+        card.appendChild(head);
+        card.appendChild(pre);
+        return card;
+      }
+
+      function buildScriptCard(scriptText) {
+        const card = document.createElement("div");
+        card.className = "script-card";
+        const head = document.createElement("div");
+        head.className = "script-head";
+        head.innerHTML = `<span>SCRIPT STUDIO</span>`;
+        const copyBtn = document.createElement("button");
+        copyBtn.className = "mini-btn";
+        copyBtn.textContent = "Copy";
+        copyBtn.addEventListener("click", () => { copyText(scriptText); copyBtn.textContent = "Copied ✓"; });
+        head.appendChild(copyBtn);
+        const body = document.createElement("div");
+        body.innerHTML = escapeHtml(scriptText)
+          .replace(/\[(HOOK|SCENE[^\]]*|VISUAL|VOICEOVER|CTA|SFX)\]/gi, '<span class="script-tag">[$1]</span>')
+          .replace(/\n/g, "<br>");
+        card.appendChild(head);
+        card.appendChild(body);
+        return card;
+      }
+
+      // =========================================================================
+      // Native SpeechRecognizer + Voice Live Controls (Zero Loop)
+      // =========================================================================
+      function startSafeListening() {
+        clearTimeout(liveResumeTimer);
+        if (isSpeakingAudio || isBusy) return;
+        if (currentMode === "live" && liveMuted) return;
+        if (isAndroid) window.ApexNative.startListening(cfg.speechLang || "en-IN");
+        else toast("Native SpeechRecognizer runs inside the installed Android APK.");
+      }
+
+      function stopAllVoiceActivity() {
+        clearTimeout(liveResumeTimer);
+        if (currentAudio) { try { currentAudio.pause(); } catch (e) {} currentAudio = null; }
+        isSpeakingAudio = false;
+        el.orbStage.classList.remove("speaking");
+        if (isAndroid) { window.ApexNative.stopListening(); window.ApexNative.stopSpeaking(); }
+      }
+
+      function scheduleLiveResumeIfNeeded() {
+        clearTimeout(liveResumeTimer);
+        if (currentMode !== "live" || liveMuted || isBusy || isSpeakingAudio) return;
+        liveResumeTimer = setTimeout(() => {
+          if (currentMode === "live" && !liveMuted && !isBusy && !isSpeakingAudio) startSafeListening();
+        }, 650);
+      }
+
+      window.onNativeSpeechState = (state) => {
+        micState = state;
+        el.btnChatMic.classList.toggle("listening", state === "LISTENING" || state === "STARTING");
+        if (currentMode === "live") {
+          el.liveStateLabel.textContent =
+            state === "LISTENING" ? "Listening..." :
+            state === "PROCESSING" ? "Understanding..." :
+            state === "COOLDOWN" ? "Ready..." :
+            liveMuted ? "Muted" : "Tap Orb to speak";
+        }
+      };
+
+      window.onNativeSpeechRms = (level) => {
+        if (currentMode !== "live") return;
+        el.orbR1.style.transform = `scale(${(1 + level * 0.24).toFixed(3)})`;
+        el.orbR2.style.transform = `scale(${(1 + level * 0.16).toFixed(3)})`;
+      };
+
+      window.onNativeSpeechPartial = (p) => {
+        if (currentMode === "live") el.liveUserText.textContent = p;
+        else el.chatInput.value = p;
+      };
+
+      window.onNativeSpeechResult = (text) => {
+        el.orbR1.style.transform = "scale(1)";
+        el.orbR2.style.transform = "scale(1)";
+        if (!text || !text.trim()) return;
+        if (currentMode === "live") el.liveUserText.textContent = text;
+        else el.chatInput.value = "";
+        handleUserMessage(text.trim(), currentMode === "live");
+      };
+
+      window.onNativeSpeechError = (code, msg) => {
+        el.orbR1.style.transform = "scale(1)";
+        el.orbR2.style.transform = "scale(1)";
+        if (currentMode === "live") {
+          el.liveStateLabel.textContent = (msg === "NO_MATCH" || msg === "SPEECH_TIMEOUT") ? "Tap Orb to speak" : msg;
+        }
+      };
+
+      window.onNativeWakeWord = () => switchMode("live");
+      window.onNativeTtsStart = () => { isSpeakingAudio = true; el.orbStage.classList.add("speaking"); };
+      window.onNativeTtsDone = () => { isSpeakingAudio = false; el.orbStage.classList.remove("speaking"); scheduleLiveResumeIfNeeded(); };
+      window.onNativeBackPress = () => {
+        if (el.previewModal.classList.contains("open")) { el.previewModal.classList.remove("open"); return true; }
+        if (el.settingsModal.classList.contains("open")) { closeSettings(); return true; }
+        if (currentMode !== "chat") { switchMode("chat"); return true; }
+        return false;
+      };
+
+      // =========================================================================
+      // Mode Switching, Settings & Event Listeners
+      // =========================================================================
+      function switchMode(mode) {
+        currentMode = mode;
+        el.tabChat.classList.toggle("active", mode === "chat");
+        el.tabLive.classList.toggle("active", mode === "live");
+        el.tabYoutube.classList.toggle("active", mode === "youtube");
+        el.viewChat.classList.toggle("active", mode === "chat");
+        el.viewLive.classList.toggle("active", mode === "live");
+        el.viewYoutube.classList.toggle("active", mode === "youtube");
+
+        if (isAndroid) window.ApexNative.setLiveMode(mode === "live");
+        if (mode === "live") {
+          liveMuted = false;
+          el.btnLiveMute.textContent = "🎙";
+          startSafeListening();
+        } else {
+          stopAllVoiceActivity();
+        }
+        if (mode === "youtube") {
+          document.getElementById("yt-client-id").value = cfg.ytClientId || "";
+          document.getElementById("yt-access-token").value = cfg.ytAccessToken || "";
+          updateYtUi();
+        }
+      }
+
+      el.tabChat.addEventListener("click", () => switchMode("chat"));
+      el.tabLive.addEventListener("click", () => switchMode("live"));
+      el.tabYoutube.addEventListener("click", () => switchMode("youtube"));
+      el.btnOpenSettings.addEventListener("click", openSettings);
+      el.btnCloseSettings.addEventListener("click", closeSettings);
+      el.settingsModal.addEventListener("click", (e) => { if (e.target === el.settingsModal) closeSettings(); });
+      el.btnClosePreview.addEventListener("click", () => { el.previewModal.classList.remove("open"); el.previewFrame.srcdoc = ""; });
+
+      function openSettings() {
+        document.getElementById("cfg-api-key").value = cfg.apiKey || "";
+        document.getElementById("cfg-model").value = cfg.model || "gemini-4-hydrogen";
+        document.getElementById("cfg-image-model").value = cfg.imageModel || "gemini-nano-banana-2.1";
+        document.getElementById("cfg-video-model").value = cfg.videoModel || "gemini-omni-1.2-flash";
+        document.getElementById("cfg-music-model").value = cfg.musicModel || "lyria-3.5";
+        document.getElementById("cfg-tts-model").value = cfg.ttsModel || "gemini-3.8-flash-tts";
+        document.getElementById("plg-tts-enabled").checked = !!cfg.ttsEnabled;
+        document.getElementById("cfg-tts-custom-voice").value = cfg.ttsCustomVoice || "Alro";
+        document.getElementById("cfg-tts-preset").value = cfg.ttsPreset || "Alro";
+        document.getElementById("plg-tts-offline").checked = !!cfg.ttsOfflineFallback;
+        document.getElementById("cfg-bg-service").checked = !!cfg.bgService;
+        document.getElementById("cfg-wake-word").checked = !!cfg.wakeWord;
+        document.getElementById("cfg-overlay-wake").checked = !!cfg.overlayOnWake;
+        document.getElementById("plg-flow-enabled").checked = !!cfg.flowEnabled;
+        document.getElementById("plg-studio-enabled").checked = !!cfg.studioEnabled;
+        document.getElementById("auto-comms").checked = !!cfg.autoComms;
+        document.getElementById("auto-media").checked = !!cfg.autoMedia;
+        document.getElementById("auto-os").checked = !!cfg.autoOs;
+        document.getElementById("cfg-webhook-url").value = cfg.webhookUrl || "";
+        applySavedTheme();
+        refreshNativeStatus();
+        el.settingsModal.classList.add("open");
+      }
+
+      function closeSettings() { el.settingsModal.classList.remove("open"); }
+
+      document.getElementById("cfg-tts-preset").addEventListener("change", (e) => {
+        document.getElementById("cfg-tts-custom-voice").value = e.target.value;
+      });
+
+      document.getElementById("btn-save-settings").addEventListener("click", () => {
+        cfg.apiKey = document.getElementById("cfg-api-key").value.trim();
+        cfg.model = document.getElementById("cfg-model").value;
+        cfg.imageModel = document.getElementById("cfg-image-model").value;
+        cfg.videoModel = document.getElementById("cfg-video-model").value;
+        cfg.musicModel = document.getElementById("cfg-music-model").value;
+        cfg.ttsModel = document.getElementById("cfg-tts-model").value;
+        cfg.ttsEnabled = document.getElementById("plg-tts-enabled").checked;
+        cfg.ttsCustomVoice = document.getElementById("cfg-tts-custom-voice").value.trim() || "Alro";
+        cfg.ttsPreset = document.getElementById("cfg-tts-preset").value;
+        cfg.ttsOfflineFallback = document.getElementById("plg-tts-offline").checked;
+        cfg.bgService = document.getElementById("cfg-bg-service").checked;
+        cfg.wakeWord = document.getElementById("cfg-wake-word").checked;
+        cfg.overlayOnWake = document.getElementById("cfg-overlay-wake").checked;
+        cfg.flowEnabled = document.getElementById("plg-flow-enabled").checked;
+        cfg.studioEnabled = document.getElementById("plg-studio-enabled").checked;
+        cfg.autoComms = document.getElementById("auto-comms").checked;
+        cfg.autoMedia = document.getElementById("auto-media").checked;
+        cfg.autoOs = document.getElementById("auto-os").checked;
+        cfg.webhookUrl = document.getElementById("cfg-webhook-url").value.trim();
+        saveConfig();
+
+        if (isAndroid) {
+          window.ApexNative.setOverlayOnWake(cfg.overlayOnWake);
+          window.ApexNative.setBackgroundService(cfg.bgService);
+          window.ApexNative.setWakeWord(cfg.wakeWord);
+        }
+        toast("Settings saved!");
+        updateHeaderStatus();
+        closeSettings();
+      });
+
+      document.getElementById("btn-test-overlay").addEventListener("click", () => isAndroid && window.ApexNative.showFloatingOverlay());
+      document.getElementById("perm-overlay").addEventListener("click", () => isAndroid && window.ApexNative.openOverlaySettings());
+      document.getElementById("perm-accessibility").addEventListener("click", () => isAndroid && window.ApexNative.openAccessibilitySettings());
+      document.getElementById("perm-battery").addEventListener("click", () => isAndroid && window.ApexNative.openBatteryOptimizationSettings());
+      document.getElementById("perm-core").addEventListener("click", () => isAndroid && window.ApexNative.requestCorePermissions());
+      document.getElementById("perm-files").addEventListener("click", () => isAndroid && window.ApexNative.openAllFilesAccessSettings());
+      document.getElementById("btn-refresh-perms").addEventListener("click", refreshNativeStatus);
+
+      function refreshNativeStatus() {
+        if (!isAndroid) return;
+        try {
+          const st = JSON.parse(window.ApexNative.getSystemStatus());
+          setPill("pill-ov", st.overlayGranted);
+          setPill("pill-acc", st.accessibility);
+          setPill("pill-bat", st.batteryUnrestricted);
+          setPill("pill-core", st.micGranted && st.callGranted && st.contactsGranted);
+          setPill("pill-files", st.allFilesGranted);
+        } catch (e) {}
+      }
+
+      function setPill(id, ok) {
+        const n = document.getElementById(id);
+        if (!n) return;
+        n.textContent = ok ? "Active ✓" : "Enable";
+        n.classList.toggle("ok", !!ok);
+      }
+
+      function updateHeaderStatus() {
+        const lm = LANG_MODES.find((x) => x.code === cfg.speechLang) || LANG_MODES[0];
+        el.btnLangCycle.textContent = lm.label;
+        el.statusDot.classList.toggle("warn", !cfg.apiKey);
+        el.statusText.textContent = cfg.apiKey ? cfg.model : "Add API Key in ⚙";
+      }
+
+      function cycleLanguage() {
+        const idx = LANG_MODES.findIndex((x) => x.code === cfg.speechLang);
+        cfg.speechLang = LANG_MODES[(idx + 1) % LANG_MODES.length].code;
+        saveConfig();
+        updateHeaderStatus();
+      }
+      el.btnLangCycle.addEventListener("click", cycleLanguage);
+      el.btnLiveLang.addEventListener("click", cycleLanguage);
+
+      el.btnChatMic.addEventListener("click", () => {
+        if (micState === "LISTENING" || micState === "STARTING") isAndroid && window.ApexNative.stopListening();
+        else { stopAllVoiceActivity(); startSafeListening(); }
+      });
+
+      el.orbCore.addEventListener("click", () => {
+        if (isSpeakingAudio) { stopAllVoiceActivity(); startSafeListening(); return; }
+        if (micState === "LISTENING" || micState === "STARTING") isAndroid && window.ApexNative.stopListening();
+        else { liveMuted = false; el.btnLiveMute.textContent = "🎙"; startSafeListening(); }
+      });
+
+      el.btnLiveMute.addEventListener("click", () => {
+        liveMuted = !liveMuted;
+        el.btnLiveMute.textContent = liveMuted ? "🔇" : "🎙";
+        if (liveMuted) { isAndroid && window.ApexNative.stopListening(); el.liveStateLabel.textContent = "Muted"; }
+        else startSafeListening();
+      });
+
+      el.btnLiveEnd.addEventListener("click", () => { stopAllVoiceActivity(); switchMode("chat"); });
+
+      el.btnChatSend.addEventListener("click", () => {
+        const val = el.chatInput.value.trim();
+        el.chatInput.value = "";
+        el.chatInput.style.height = "auto";
+        handleUserMessage(val, false);
+      });
+      el.chatInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); el.btnChatSend.click(); }
+      });
+      el.chatInput.addEventListener("input", () => {
+        el.chatInput.style.height = "auto";
+        el.chatInput.style.height = Math.min(el.chatInput.scrollHeight, 110) + "px";
+      });
+      document.querySelectorAll(".chip").forEach((c) => {
+        c.addEventListener("click", () => handleUserMessage(c.getAttribute("data-prompt") || "", false));
+      });
+
+      // Utility helpers
+      function isCreatorQuestion(t) { return /who (created|made|built|developed)|your creator|kisne banaya|zainit|zenit|itszenit0/i.test(t || ""); }
+      function isHindiText(t) { return /[\u0900-\u097F]|\b(kaise|kya|batao|karo|bhejo|chalao|kholo|banaya|tumhe|mera|hindi|hinglish)\b/i.test(t || ""); }
+      function safeParseModelJson(raw) {
+        try { return JSON.parse(raw); } catch (e) {
+          const m = raw.match(/\{[\s\S]*\}/);
+          if (m) { try { return JSON.parse(m[0]); } catch (e2) {} }
+          return { reply: raw, spoken: stripMarkdown(raw), actions: [] };
+        }
+      }
+      function copyText(txt) {
+        if (isAndroid) { window.ApexNative.copyToClipboard(txt); toast("Copied"); }
+        else if (navigator.clipboard) navigator.clipboard.writeText(txt).catch(() => {});
+      }
+      function toast(m) { if (isAndroid) window.ApexNative.showToast(String(m)); }
+      function escapeHtml(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+      function stripMarkdown(s) { return String(s).replace(/```[\s\S]*?```/g, " ").replace(/[*_`#>\[\]]/g, "").replace(/\s+/g, " ").trim(); }
+
+      // Boot
+      applySavedTheme();
+      updateHeaderStatus();
+      refreshNativeStatus();
+    })();
+  </script>
+</body>
+</html>
